@@ -105,10 +105,10 @@ VRTrainingSystem/
 Package Manager → **Add package from git URL**:
 
 ```
-https://github.com/LDRSG/VRTrainingSystem.git?path=/Packages/com.dsta.vrnet#v0.1.0
+https://github.com/blacktheon/VRTrainingSystem.git?path=/Packages/com.dsta.vrnet#develop
 ```
 
-Pin the version with the tag suffix (`#v0.1.0`). Upgrading later = change the tag.
+Unity records the current `develop` commit in `Packages/packages-lock.json`. To update later, add the same Git URL again in Package Manager.
 
 ## Core concepts
 

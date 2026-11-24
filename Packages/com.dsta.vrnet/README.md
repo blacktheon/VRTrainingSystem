@@ -10,11 +10,9 @@ Package Manager → Add package from git URL:
 
     https://github.com/blacktheon/VRTrainingSystem.git?path=/Packages/com.dsta.vrnet#develop
 
-The branch suffix explicitly selects `master`, regardless of the repository's default
-branch. Unity records the resolved commit in `Packages/packages-lock.json`; it does
-not automatically pull new commits every time the Editor opens. After an upstream
-push, use Package Manager's Git update action (or add the same Git URL again), verify
-the resolved revision, and commit the consumer's updated lockfile.
+The branch suffix selects `develop`. Unity records the resolved commit in
+`Packages/packages-lock.json`. To update, add the same Git URL again in Package
+Manager, verify the resolved revision, and commit the updated lockfile.
 
 ## Integrate (5 steps)
 
