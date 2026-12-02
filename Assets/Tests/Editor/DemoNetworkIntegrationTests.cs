@@ -7,6 +7,9 @@ using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using DSTA.VRNet.Avatar;
 using DSTA.VRNet.Core;
+using DSTA.VRNet.Training;
+using DSTA.VRNet.Recording;
+using System.IO;
 using NUnit.Framework;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -24,6 +27,7 @@ public class DemoNetworkIntegrationTests
     const string GuidB = "f71d4bf5-c492-4864-853d-b58d18025439";
     List<NetworkManager> _managers = new();
     Type _stateType;
+    RecordingStore _recordingStore;
 
     [Serializable] class EditorSnapshot
     {
@@ -49,6 +53,162 @@ public class DemoNetworkIntegrationTests
         PrepareEditor();
         yield return new EnterPlayMode();
         yield return RunFailedStartScenario();
+    }
+
+    [UnityTest]
+    public IEnumerator TrainingControls_RecordTwoClientsAndReplayWithoutNetwork()
+    {
+        PrepareEditor();
+        yield return new EnterPlayMode();
+        yield return RunTrainingScenario();
+    }
+
+    [UnityTest]
+    public IEnumerator ReplayFailuresReleaseFilesAndMissingStateClearsPresentation()
+    {
+        PrepareEditor();
+        yield return new EnterPlayMode();
+        yield return RunReplayFailureScenario();
+    }
+
+    IEnumerator RunReplayFailureScenario()
+    {
+        var sampleType=Type.GetType("DemoTrainingSession, Assembly-CSharp");
+        var sampleObject=new GameObject("Replay failure integration");
+        var sample=sampleObject.AddComponent(sampleType);sampleType.GetField("Instructor").SetValue(sample,true);
+        var recorder=sampleObject.GetComponent<VRNetRecorder>();
+        recorder.Store=_recordingStore=new RecordingStore(Path.GetFullPath("Library/InstructorIntegration/"+Guid.NewGuid().ToString("N")));
+        var replay=(Component)sampleType.GetProperty("Replay").GetValue(sample);var type=replay.GetType();
+        bool Active()=>(bool)type.GetProperty("Active").GetValue(replay);
+        bool Open(RecordingInfo info)=>(bool)type.GetMethod("Open").Invoke(replay,new object[]{info});
+        RecordingInfo Record(string state,bool missingEnd=false)
+        {
+            var header=new RecordingHeader{SessionId=Guid.NewGuid().ToString("N"),ProjectId="vrnet-instructor-demo",ContentVersion="1"};
+            Assert.That(recorder.Store.Begin(header),Is.True);
+            Assert.That(recorder.Store.AppendFrame(0,new RecordingFrame{States=new[]{new RecordedState{Id="demo.room",Json=state}}}),Is.True);
+            if(missingEnd)Assert.That(recorder.Store.AppendFrame(1,new RecordingFrame()),Is.True);
+            Assert.That(recorder.Store.Finish(1,"Test stopped"),Is.True);Assert.That(recorder.Store.WaitForIdle(5000),Is.True);
+            return recorder.Store.List().Single(x=>x.Id==header.SessionId);
+        }
+        var broken=Record("{}");var brokenPath=recorder.Store.PathFor(broken.Id);File.WriteAllText(brokenPath,"broken document");
+        Assert.That(Open(broken),Is.True);
+        yield return Until(()=>!Active(),"failed open releases presentation");
+        Assert.That(type.GetProperty("OpenedId").GetValue(replay),Is.Null);
+        Assert.That((string)type.GetProperty("Error").GetValue(replay),Does.Contain("Could not open replay"));
+        Assert.That(recorder.Store.Delete(broken.Id,out var error),Is.True,error);
+        var malformed=Record("not room JSON");Assert.That(Open(malformed),Is.True);
+        yield return Until(()=>!Active(),"malformed state closes replay");
+        Assert.That((string)type.GetProperty("Error").GetValue(replay),Does.Contain("Could not present replay"));
+        Assert.That(recorder.Store.Delete(malformed.Id,out error),Is.True,error);
+        var valid=Record("{\"Controls\":[],\"Night\":true}",true);Assert.That(Open(valid),Is.True);
+        yield return Until(()=>type.GetProperty("Room").GetValue(replay)!=null,"valid room presentation after earlier failures");
+        int before=(int)sampleType.GetProperty("OperationRevision").GetValue(sample);
+        sampleType.GetMethod("RecordInstructor").Invoke(sample,new object[]{"View","Replay follow"});
+        Assert.That((int)sampleType.GetProperty("OperationRevision").GetValue(sample),Is.EqualTo(before),"Replay UI must not add live operations.");
+        type.GetMethod("Seek").Invoke(replay,new object[]{1d});
+        yield return Until(()=>type.GetProperty("Room").GetValue(replay)==null,"missing room resets prior presentation");
+        type.GetMethod("Close").Invoke(replay,null);yield return Until(()=>!Active(),"reader released");
+        Assert.That(recorder.Store.Delete(valid.Id,out error),Is.True,error);
+        Object.Destroy(sampleObject);yield return null;
+    }
+
+    IEnumerator RunTrainingScenario()
+    {
+        _managers = new List<NetworkManager>();
+        _stateType = Type.GetType("DemoSessionState, Assembly-CSharp");
+        var core = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VRNetCore.prefab"));
+        var server = core.GetComponent<NetworkManager>(); var session = core.GetComponent<VRNetSession>();
+        _managers.Add(server); server.SetSingleton();
+        session.Config.serverPort = FreeUdpPort(); session.Config.discoveryPort = FreeUdpPort();
+        var sampleType = Type.GetType("DemoTrainingSession, Assembly-CSharp");
+        Assert.That(sampleType, Is.Not.Null);
+        var sampleObject = new GameObject("Recorded training integration");
+        var sample = sampleObject.AddComponent(sampleType);
+        sampleType.GetField("Session").SetValue(sample, session);
+        sampleType.GetField("Instructor").SetValue(sample, true);
+        var recorder = sampleObject.GetComponent<VRNetRecorder>();
+        string directory = Path.GetFullPath("Library/InstructorIntegration/" + Guid.NewGuid().ToString("N"));
+        recorder.Store = _recordingStore = new RecordingStore(directory);
+        yield return null;
+        session.StartServer();
+        yield return Until(() => State(server) != null && recorder.IsRecording, "recording begins with session");
+        var authoritative = State(server).GetComponent<TrainingControlNetwork>();
+        Assert.That(authoritative, Is.Not.Null, "Run the sample setup to install the opt-in control state on the demo prefab.");
+        var pointerType=Type.GetType("DemoControlPointer, Assembly-CSharp");
+        var handOne=sampleObject.AddComponent(pointerType);var handTwo=sampleObject.AddComponent(pointerType);
+        foreach(var hand in new[]{handOne,handTwo}){pointerType.GetField("Training").SetValue(hand,sample);pointerType.GetField("ControlId").SetValue(hand,"button");}
+        Assert.That((bool)pointerType.GetMethod("BeginInteraction").Invoke(handOne,null),Is.True);
+        Assert.That((bool)pointerType.GetMethod("BeginInteraction").Invoke(handTwo,null),Is.False,"A second local hand must not share the first hand's hold token.");
+        pointerType.GetMethod("EndInteraction").Invoke(handTwo,null);
+        Assert.That(authoritative.TryGetState("button",out var held)&&held.Held,Is.True);
+        pointerType.GetMethod("EndInteraction").Invoke(handOne,null);
+        var operations = new List<TrainingOperation>(); authoritative.OperationAccepted += operations.Add;
+        var first = CreateClient(server, session, GuidA, "Operator A"); Assert.That(first.StartClient(), Is.True);
+        TrainingControlNetwork Net(NetworkManager manager) => State(manager)?.GetComponent<TrainingControlNetwork>();
+        bool Value(NetworkManager manager, string id, float expected) => Net(manager) != null && Net(manager).TryGetState(id, out var state) && Mathf.Abs(state.Value - expected) < .005f;
+        yield return Until(() => first.IsConnectedClient && Value(first, "dial", .5f), "first control catalog");
+        Assert.That(Net(first).Activate("toggle"), Is.True);
+        yield return Until(() => Value(server,"toggle",1), "client toggle accepted");
+        // A press/release shorter than the 10Hz pose interval must still leave two operation snapshots.
+        Assert.That(Net(first).Begin("button"), Is.True); Assert.That(Net(first).End("button"), Is.True);
+        yield return Until(() => operations.Count(x => x.ControlId == "button") == 2, "short press and release");
+        Assert.That(Net(first).Begin("dial"), Is.True); Assert.That(Net(first).SetValue("dial", .8f), Is.True);
+        yield return Until(() => Value(server,"dial",.8f), "dial owner value");
+        var second = CreateClient(server, session, GuidB, "Operator B"); Assert.That(second.StartClient(), Is.True);
+        yield return Until(() => second.IsConnectedClient && Value(second,"dial",.8f) && Value(second,"toggle",1), "late join control snapshot");
+        // A competing client may queue a request, but cannot overwrite the held dial.
+        Net(first).Renew("dial"); Net(second).Begin("dial"); Net(second).SetValue("dial",.2f); Net(second).End("dial");
+        yield return new WaitForSecondsRealtime(.15f);
+        Assert.That(Value(server,"dial",.8f), Is.True);
+        Net(first).SetValue("dial",.9f); Net(first).End("dial");
+        yield return Until(() => Value(second,"dial",.9f) && operations.Count(x=>x.ControlId=="dial")==2, "final dial value and non-spam history");
+        Net(first).Begin("button");
+        yield return Until(() => Value(server,"button",1), "button held before disconnect");
+        first.Shutdown();
+        yield return Until(() => !first.IsListening && Value(server,"button",0), "disconnect releases button");
+        Assert.That(operations.Count(x=>x.ControlId=="button"&&x.Reason==TrainingOperationReason.Disconnected), Is.EqualTo(1));
+
+        var rig = new GameObject("Recorded rig"); rig.transform.position=new Vector3(1,0,2);
+        var head=Child(rig,"Recorded head",new Vector3(1,1.6f,2));
+        var left=Child(rig,"Recorded left",new Vector3(.7f,1.2f,2.2f));
+        var right=Child(rig,"Recorded right",new Vector3(1.3f,1.2f,2.2f));
+        VRNetSession.SetLocalRig(rig.transform,head,left,right);
+        yield return Until(()=>PoseMatches(Avatar(server,second.LocalClientId),rig.transform,head,left,right),"recorded rig reaches server");
+        yield return new WaitForSecondsRealtime(.2f);
+        var replay = (Component)sampleType.GetProperty("Replay").GetValue(sample); var replayType = replay.GetType();
+        var active = recorder.Store.List().First(x=>x.IsProtected);
+        Assert.That((bool)replayType.GetMethod("Open").Invoke(replay,new object[]{active}), Is.False, "Live training blocks replay.");
+        sampleType.GetMethod("StopSession").Invoke(sample,null);
+        yield return Until(()=>!server.IsListening&&!server.ShutdownInProgress&&!recorder.Store.IsSaving,"stop finalizes record");
+        var info=recorder.Store.List().Single(); Assert.That(info.Status,Is.EqualTo(RecordingStatus.Complete));
+        using(var reader=RecordingReader.OpenProgressive(recorder.Store.PathFor(info.Id),10))
+        {
+            while(!reader.Complete)reader.IndexMore(1);
+            var pressed=reader.Operations.First(x=>x.ActorId==GuidA&&x.TargetId=="button"&&x.Phase=="Started");
+            var frame=reader.Read(pressed.Time).Before;
+            var roomType=sampleType.GetNestedType("RoomState");
+            var room=JsonUtility.FromJson(frame.States.Single(x=>x.Id=="demo.room").Json,roomType);
+            var values=(TrainingControlState[])roomType.GetField("Controls").GetValue(room);
+            var button=values.Single(x=>x.Id=="button");
+            Assert.That(button.Held&&button.Value==1,Is.True,"The button itself must be pressed, independent of the toggle state.");
+            var end=reader.Read(info.Duration).Before;
+            var actor=end.Actors.First(x=>x.Id==GuidB);
+            Assert.That(actor.Head.Available&&actor.LeftHand.Available&&actor.RightHand.Available,Is.True);
+            Assert.That(Vector3.Distance(actor.Head.Position,head.position),Is.LessThan(.05f));
+        }
+        Assert.That((bool)replayType.GetMethod("Open").Invoke(replay,new object[]{info}),Is.True);
+        yield return Until(()=>!(bool)replayType.GetProperty("Loading").GetValue(replay)&&replayType.GetProperty("Room").GetValue(replay)!=null,"offline replay presentation");
+        Assert.That(server.IsListening,Is.False);
+        replayType.GetMethod("Seek").Invoke(replay,new object[]{info.Duration});
+        yield return new WaitForSecondsRealtime(.2f);
+        Assert.That((bool)replayType.GetProperty("Active").GetValue(replay),Is.True);
+        session.StartServer();
+        yield return Until(()=>!(bool)replayType.GetProperty("Active").GetValue(replay)&&recorder.IsRecording,"direct networking start exits replay before recording");
+        sampleType.GetMethod("StopSession").Invoke(sample,null);
+        yield return Until(()=>!server.IsListening&&!recorder.Store.IsSaving,"second session finalized");
+        Assert.That(recorder.Store.Delete(info.Id,out var deleteError),Is.True,deleteError);
+        Object.Destroy(rig); Object.Destroy(sampleObject);
+        yield return null;
     }
 
     IEnumerator RunFailedStartScenario()
@@ -307,6 +467,7 @@ public class DemoNetworkIntegrationTests
             yield return new ExitPlayMode();
         }
         _managers.Clear();
+        _recordingStore?.Dispose();_recordingStore=null;
         RestoreEditorState();
     }
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 - 2026-12-02
+
+- Added opt-in server-owned shared button, toggle and dial controls with grab leases, validation, late-join state and accepted operation events.
+- Added generic 10 Hz snapshot recording, immediate operation snapshots, local JSON storage, interrupted-record recovery and indexed progressive replay reading.
+- Added a passive playback clock and stable touch-orbit filter.
+- Added the optional Instructor Training sample: tablet UI, local recording library, replay ghosts, speed/seek controls and operation timestamp jumps.
+- Existing Core/Avatar/Discovery APIs and their network behavior are unchanged. Existing projects gain no automatic recording or scene changes.
+
 ## 0.1.3 - 2026-11-24
 
 - Unity Package Manager now lists VRNet Training Network under `blacktheon`. The install instructions point to the package on the personal repository's `develop` branch.

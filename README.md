@@ -4,7 +4,24 @@ This repository is a **Unity playground project** for developing **VRNet Trainin
 (`com.dsta.vrnet`) — a reusable multiplayer networking package for VR training applications.
 The package itself lives in [`Packages/com.dsta.vrnet/`](Packages/com.dsta.vrnet/) as an
 embedded UPM package; everything under `Assets/` is the **reference integration and demo**,
-and is never shipped to consumers.
+and is the reference integration. A small SDK-neutral subset is exported into the
+package's optional **Instructor Training** sample for consumers to import.
+
+## Instructor training sample (0.2)
+
+The tablet now supports named session creation, stable touch orbit/pinch,
+operation history, local JSON recording and offline replay. The shared practice
+button, toggle and dial demonstrate ownership, late joining and accepted actions.
+Replay shows recorded head/hand ghosts, supports 0.25x–4x speed, timeline scrubbing
+and operation jumps. Poses target 10 Hz independently of rendering FPS.
+
+- Existing Quest/tablet scenes: `Assets/Scenes/ClientDemoScene.unity` and `ServerDemoScene.unity`.
+- Simple SDK-neutral pair: `Assets/Scenes/DesktopClientDemo.unity` and `PortableInstructorDemo.unity`.
+- Authoring menus: **VRNet → Setup Instructor Training Sample** and **VRNet → Export Importable Instructor Sample**.
+- [Setup, extension API and smoke test](Packages/com.dsta.vrnet/Documentation~/InstructorTraining.md).
+
+All new package behavior is opt-in. Core networking/avatar APIs are unchanged;
+this work does not modify STBC or refresh its pinned VRNet revision.
 
 VRNet provides, per training team:
 
@@ -355,8 +372,9 @@ Hands-on exercises, in order. Each teaches one concept; 1–4 need no hardware.
 - **Scenario control** — networked named variables (`ScenarioSync.Set("weather", "rain")`)
   with subscribe-on-join semantics, plus one-shot command RPCs. Instructor drives the
   training scenario from the tablet.
-- **Recording & replay** — server records rig poses + scenario events to `.vrrec`;
-  tablet-only replay viewer with ghost avatars and timeline scrubbing.
+- **Recording & replay — delivered in 0.2.0**: optional JSON snapshots and operations,
+  with a tablet sample for ghost avatars, playback speed, scrubbing and operation jumps.
+  See the [instructor guide](Packages/com.dsta.vrnet/Documentation~/InstructorTraining.md).
 - Out of scope by design: cross-team communication, internet play/relays, voice chat,
   interest management.
 

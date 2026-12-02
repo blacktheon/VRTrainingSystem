@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 530572114124910972}
   - component: {fileID: 8142866689725740723}
   - component: {fileID: 7966576589780686031}
+  - component: {fileID: 7124020022975486777}
   m_Layer: 0
   m_Name: DemoSessionState
   m_TagString: Untagged
@@ -71,3 +72,30 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DemoSessionState
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &7124020022975486777
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7113637146908143209}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b1f4c2cdbc6c8641bd5dfc3f677db15, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DSTA.VRNet::DSTA.VRNet.Training.TrainingControlNetwork
+  ShowTopMostFoldoutHeaderGroup: 1
+  _definitions:
+  - Id: button
+    Label: Practice button
+    Kind: 0
+    InitialValue: 0
+  - Id: toggle
+    Label: Shared switch
+    Kind: 1
+    InitialValue: 0
+  - Id: dial
+    Label: Adjustment dial
+    Kind: 2
+    InitialValue: 0.5
+  _leaseSeconds: 2

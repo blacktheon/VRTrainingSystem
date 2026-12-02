@@ -20,6 +20,14 @@ public class DemoLightingController : MonoBehaviour
     }
     AmbientMode _dayAmbientMode;
     Material _originalSky, _runtimeSky;
+    bool? _replayNight;
+
+    public void SetReplayNight(bool? value)
+    {
+        if (_replayNight == value) return;
+        _replayNight = value;
+        Apply(_replayNight ?? (_state != null && _state.IsNight));
+    }
 
     void Awake()
     {
@@ -55,11 +63,12 @@ public class DemoLightingController : MonoBehaviour
         if (_state != null) _state.NightChanged -= Apply;
         _state = current;
         if (_state != null) _state.NightChanged += Apply;
-        Apply(_state != null && _state.IsNight);
+        Apply(_replayNight ?? (_state != null && _state.IsNight));
     }
 
     void Apply(bool night)
     {
+        night = _replayNight ?? night;
         foreach (var sun in _suns)
         {
             if (sun.light == null) continue;
@@ -78,6 +87,7 @@ public class DemoLightingController : MonoBehaviour
     void OnDestroy()
     {
         if (_state != null) _state.NightChanged -= Apply;
+        _replayNight = null;
         Apply(false);
         if (_runtimeSky != null)
         {

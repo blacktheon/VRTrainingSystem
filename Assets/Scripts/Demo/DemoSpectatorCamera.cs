@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using DSTA.VRNet.Training;
 
 /// <summary>Touch/mouse orbit camera for the tablet's overview and trainee follow views.</summary>
 [RequireComponent(typeof(Camera))]
@@ -43,6 +44,17 @@ public class DemoSpectatorCamera : MonoBehaviour
     int _previousSecondTouch;
     Vector2 _previousTouchPosition;
     float _previousPinchDistance;
+    readonly TouchOrbitFilter _touchFilter = new();
+    Transform[] _presentationTargets;
+    int _presentationFollow = -1;
+    public bool InputBlocked { get; set; }
+
+    public void SetInstructorPanel(RectTransform panel) => _instructorPanel = panel;
+    public void SetPresentationTargets(Transform[] targets)
+    {
+        _presentationTargets = targets;
+        if (targets == null || _presentationFollow >= targets.Length) _presentationFollow = -1;
+    }
 
     void Awake()
     {
@@ -79,12 +91,19 @@ public class DemoSpectatorCamera : MonoBehaviour
     public void ShowOverview()
     {
         _followGuid = null;
+        _presentationFollow = -1;
         _zoom = 1f;
         ViewLabel = "Overview";
     }
 
     public void FollowNextPlayer()
     {
+        if (_presentationTargets != null)
+        {
+            if (_presentationTargets.Length > 0)
+                _presentationFollow = (_presentationFollow + 1) % _presentationTargets.Length;
+            return;
+        }
         ResolveSession();
         _candidates.Clear();
         if (_session != null)
@@ -113,7 +132,16 @@ public class DemoSpectatorCamera : MonoBehaviour
         Vector3 target = _initialTarget;
         float desiredDistance = _initialDistance;
         bool following = false;
-        if (_followGuid != null)
+        if (_presentationTargets != null && _presentationFollow >= 0 && _presentationFollow < _presentationTargets.Length
+            && _presentationTargets[_presentationFollow] != null)
+        {
+            var actor = _presentationTargets[_presentationFollow];
+            target = actor.position;
+            desiredDistance = _followDistance;
+            ViewLabel = "Following: " + actor.name;
+            following = true;
+        }
+        else if (_presentationTargets == null && _followGuid != null)
         {
             if (_session != null && _session.Registry.TryGetByGuid(_followGuid, out var player))
             {
@@ -190,6 +218,17 @@ public class DemoSpectatorCamera : MonoBehaviour
     {
         bounds = default;
         bool found = false;
+        if (_presentationTargets != null)
+        {
+            foreach (var target in _presentationTargets)
+            {
+                if (target == null || !target.gameObject.activeInHierarchy) continue;
+                if (!found) bounds = new Bounds(target.position, new Vector3(.8f, 1.6f, .8f));
+                else bounds.Encapsulate(target.position);
+                found = true;
+            }
+            return found;
+        }
         if (_session == null) return false;
         foreach (var player in _session.Registry.ConnectedPlayers)
         {
@@ -207,6 +246,12 @@ public class DemoSpectatorCamera : MonoBehaviour
 
     void ReadInput()
     {
+        if (InputBlocked)
+        {
+            _previousTouchCount = 0;
+            _mouseOrbitAllowed = false;
+            return;
+        }
         if (ReadTouches())
         {
             _mouseOrbitAllowed = false;
@@ -248,8 +293,12 @@ public class DemoSpectatorCamera : MonoBehaviour
                 count++;
             }
 
-        if (count == 1 && _previousTouchCount == 1 && firstId == _previousFirstTouch)
-            Orbit(first - _previousTouchPosition);
+        if (count == 1)
+        {
+            if (_previousTouchCount == 1 && firstId == _previousFirstTouch)
+                Orbit(_touchFilter.Step(first, Time.unscaledDeltaTime));
+            else _touchFilter.Reset(first);
+        }
         if (count == 2)
         {
             float separation = Vector2.Distance(first, second);

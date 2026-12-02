@@ -1,0 +1,6 @@
+{
+  "name": "VRNet.InstructorSample",
+  "rootNamespace": "DSTA.VRNet.Samples",
+  "references": ["DSTA.VRNet", "Unity.Netcode.Runtime", "Unity.InputSystem", "Unity.ugui"],
+  "autoReferenced": true
+}

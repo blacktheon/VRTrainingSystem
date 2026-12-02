@@ -1,12 +1,19 @@
 {
   "name": "com.dsta.vrnet",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "displayName": "VRNet Training Network",
-  "description": "Multiplayer networking library for VR training: dedicated tablet server, team-scoped LAN discovery, avatar sync, auto-reconnect. Scenario control and session recording on the roadmap.",
+  "description": "Reusable VR training networking with dedicated tablet servers, avatar sync, reconnect, optional shared controls, operation history and local session recording/replay.",
   "unity": "6000.0",
   "dependencies": {
     "com.unity.netcode.gameobjects": "2.4.0"
   },
+  "samples": [
+    {
+      "displayName": "Instructor Training",
+      "description": "Tablet instructor UI, touch orbit, shared button/toggle/dial, recording and offline replay. Includes a headset-free client and XR rig binding example.",
+      "path": "Samples~/InstructorTraining"
+    }
+  ],
   "author": { "name": "blacktheon" },
   "license": "UNLICENSED",
   "repository": { "type": "git", "url": "https://github.com/blacktheon/VRTrainingSystem.git" }
