@@ -41,6 +41,7 @@ namespace DSTA.VRNet.Training
         TrainingControlDefinition[] _catalog;
         TrainingControlAuthority _authority;
         NetworkManager _manager;
+        TrainingLobby _lobby;
         ulong _localSignature;
         ulong _publishedRevision = ulong.MaxValue;
         uint _nextToken;
@@ -63,6 +64,7 @@ namespace DSTA.VRNet.Training
 
         public override void OnNetworkSpawn()
         {
+            _lobby = GetComponent<TrainingLobby>();
             _catalog = CopyDefinitions(_definitions);
             _ = new TrainingControlAuthority(_catalog, _leaseSeconds);
             _indices.Clear();
@@ -174,6 +176,8 @@ namespace DSTA.VRNet.Training
         bool CanUse(bool instructor)
         {
             if (!IsSpawned || _catalog == null) return false;
+            if (_lobby != null && (_lobby.Phase == LobbyPhase.Waiting ||
+                !instructor && !_lobby.CanParticipate(NetworkManager.LocalClientId))) return false;
             if (instructor) return IsServer && _authority != null;
             return IsClient && NetworkManager != null && NetworkManager.IsConnectedClient
                 && _catalogSignature.Value == _localSignature;
@@ -276,6 +280,7 @@ namespace DSTA.VRNet.Training
         {
             // Identity is transport-authenticated; the payload contains no actor or instructor flag.
             ulong clientId = rpcParams.Receive.SenderClientId;
+            if (_lobby != null && !_lobby.CanParticipate(clientId)) return;
             if (!IsServer || _authority == null || catalogSignature != _localSignature
                 || index < 0 || index >= _catalog.Length || interactionId == 0
                 || command < TrainingControlCommand.Begin || command > TrainingControlCommand.Activate) return;

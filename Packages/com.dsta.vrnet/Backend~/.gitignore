@@ -1,0 +1,10 @@
+!VRNet.Archive/VRNet.Archive.csproj
+!Tests/Tests.csproj
+**/bin/
+**/obj/
+**/Config/
+**/Incoming/
+**/Recordings/
+**/Logs/
+*.pfx
+tablet.json

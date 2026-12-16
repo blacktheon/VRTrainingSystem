@@ -39,7 +39,7 @@ namespace DSTA.VRNet.Recording
             try { Id(header.SessionId); } catch (ArgumentException e) { throw new InvalidDataException(e.Message, e); }
             if (!Finite(header.SampleRate) || header.SampleRate <= 0 || header.SampleRate > 240)
                 throw new InvalidDataException("The sample rate must be finite and between 0 and 240 Hz.");
-            Text(header.Title, 1024); Text(header.StartedUtc, 128); Text(header.ProjectId, 1024); Text(header.ContentVersion, 1024);
+            Text(header.Scenario, 1024); Text(header.Title, 1024); Text(header.StartedUtc, 128); Text(header.ProjectId, 1024); Text(header.ContentVersion, 1024);
         }
 
         internal static void Validate(RecordingFrame frame)
@@ -52,7 +52,7 @@ namespace DSTA.VRNet.Recording
             foreach (var actor in frame.Actors)
             {
                 if (actor == null || string.IsNullOrEmpty(actor.Id) || !ids.Add(actor.Id)) throw new InvalidDataException("Actor IDs must be present and unique.");
-                Text(actor.Id, 1024); Text(actor.Name, 1024);
+                Text(actor.Id, 1024); Text(actor.Name, 1024); Text(actor.Role, 1024);
                 Pose(actor.Root); Pose(actor.Head); Pose(actor.LeftHand); Pose(actor.RightHand);
             }
             ids.Clear();

@@ -37,7 +37,8 @@ public sealed class DemoClientControls : MonoBehaviour
         // The headset uses the physical board and controller example, not a flat overlay.
         _canvas.enabled=!XRSettings.isDeviceActive && Application.platform!=RuntimePlatform.Android;
         if(Time.unscaledTimeAsDouble<_next)return;_next=Time.unscaledTimeAsDouble+.1;
-        var controls=Training!=null?Training.Controls:null; bool connected=controls!=null&&controls.IsSpawned;
+        var controls=Training!=null?Training.Controls:null; bool connected=controls!=null&&controls.IsSpawned &&
+            (Training.Lobby==null || Training.Lobby.CanParticipate(controls.NetworkManager.LocalClientId));
         _button.interactable=_toggle.interactable=_dial.interactable=connected;
         if(connected)
         {

@@ -9,6 +9,7 @@ namespace DSTA.VRNet.Recording
         public int SchemaVersion = 1;
         public string SessionId = "";
         public string Title = "";
+        public string Scenario = "";
         public string StartedUtc = "";
         public string ProjectId = "";
         public string ContentVersion = "";
@@ -28,6 +29,7 @@ namespace DSTA.VRNet.Recording
     {
         public string Id = "";
         public string Name = "";
+        public string Role = "";
         public bool Connected;
         public RecordedPose Root = new RecordedPose();
         public RecordedPose Head = new RecordedPose();

@@ -12,7 +12,7 @@ using UnityEngine;
 public static class InstructorSampleExport
 {
     public const string OutputPath = "Packages/com.dsta.vrnet/Samples~/InstructorTraining";
-    public const string VerificationImportPath = "Assets/Samples/VRNet/0.2.0/InstructorTraining";
+    public const string VerificationImportPath = "Assets/Samples/VRNet/0.3.0/InstructorTraining";
     const string AssemblyName = "VRNet.InstructorSample";
     const string SampleNamespace = "DSTA.VRNet.Samples";
     const string ManifestName = "ExportedFiles.txt";

@@ -24,6 +24,23 @@ public sealed class DemoReplay : MonoBehaviour
     public float Progress => _progress;
     public DemoTrainingSession.RoomState Room { get; private set; }
     public RecordedOperation[] Operations { get; private set; } = Array.Empty<RecordedOperation>();
+    RecordingEventFilter _events;
+    string _actor = "";
+    public bool ImportantOnly { get; private set; } = true;
+    public RecordedActor[] Participants => _sample?.Before?.Actors ?? Array.Empty<RecordedActor>();
+    public string ParticipantLabel => string.IsNullOrEmpty(_actor) ? "All participants" :
+        Participants.FirstOrDefault(a=>a.Id == _actor)?.Name ?? "Selected participant";
+
+    public void NextParticipant()
+    {
+        var list = Participants;
+        int index = Array.FindIndex(list, p=>p.Id == _actor);
+        _actor = index + 1 < list.Length ? list[index + 1].Id : "";
+        RequestOperationPage(0);
+    }
+
+    public void ToggleImportance() { ImportantOnly = !ImportantOnly; RequestOperationPage(0); }
+
     public int OperationCount { get; private set; }
     public int OperationPage { get; private set; }
     public int OperationPageCount => Math.Max(1, (OperationCount + 9) / 10);
@@ -65,6 +82,9 @@ public sealed class DemoReplay : MonoBehaviour
         try { path = Training.Recorder.Store.PathFor(info.Id); }
         catch (Exception error) { Error = error.Message; return false; }
         OpenedId = info.Id; Title = info.Header?.Title ?? info.Id;
+        if (!string.IsNullOrWhiteSpace(info.Header?.Scenario)) Title += " · " + info.Header.Scenario;
+        Training.Archive?.ReviewOnOpen(info.Id);
+        _events = new RecordingEventFilter(); _actor = ""; ImportantOnly = true;
         _progress = 0; _cancel = new CancellationTokenSource(); var token = _cancel.Token;
         Clock = new TrainingPlaybackClock(); _sample = null; Room = null;
         SelectedOperation = -1; OperationCount = OperationPage = 0; _pageVersion = 0; _appliedPage = -1;
@@ -129,7 +149,7 @@ public sealed class DemoReplay : MonoBehaviour
                 var result = _reading.GetAwaiter().GetResult(); _reading = null;
                 Clock.SetAvailable(result.Duration, result.Available, result.Complete);
                 if (result.Version == _seekVersion) { _sample = result.Sample; _appliedSeek = result.Version; }
-                OperationCount = result.OperationCount;
+                if (result.PageVersion == _pageVersion) OperationCount = result.OperationCount;
                 if (result.Operations != null && result.PageVersion == _pageVersion)
                 { Operations = result.Operations; _appliedPage = result.PageVersion; OperationsRevision++; }
             }
@@ -159,16 +179,20 @@ public sealed class DemoReplay : MonoBehaviour
             if (index) _nextIndex = Time.unscaledTimeAsDouble + .08;
             var reader = _reader; var token = _cancel.Token;
             int page = OperationPage, pageVersion = _pageVersion, appliedPage = _appliedPage, oldCount = OperationCount;
+            var events = _events;
+            string actor = _actor;
+            bool important = ImportantOnly;
             _reading = Task.Run(() =>
             {
                 if (index) reader.IndexMore(.008, token);
                 token.ThrowIfCancellationRequested();
-                int count = reader.Operations.Count;
+                events.Update(reader.Operations, actor, important);
+                int count = events.Count;
                 RecordedOperation[] operations = null;
                 if (pageVersion != appliedPage || count != oldCount)
                 {
                     var rows = new List<RecordedOperation>();
-                    for (int i = page * 10; i < count && i < page * 10 + 10; i++) rows.Add(reader.Operations[i]);
+                    for (int i = page * 10; i < count && i < page * 10 + 10; i++) rows.Add(events[i]);
                     operations = rows.ToArray();
                 }
                 return new ReadResult { Version = version, Sample = reader.Read(requested), Duration = reader.Duration,
@@ -188,7 +212,7 @@ public sealed class DemoReplay : MonoBehaviour
         }
         if (_reading != null) { try { _reading.GetAwaiter().GetResult(); } catch (Exception) { } _reading = null; }
         _reader?.Dispose(); _reader = null; _cancel?.Dispose(); _cancel = null;
-        _avatars?.Clear(); _sample = null; Room = null; _lastState = null; OpenedId = null;
+        _avatars?.Clear(); _events = null; _sample = null; Room = null; _lastState = null; OpenedId = null;
         if (_lights != null) foreach (var light in _lights) if (light != null) light.SetReplayNight(null);
         _lights = null;
         Training?.Spectator?.SetPresentationTargets(null); Training?.Spectator?.ShowOverview();

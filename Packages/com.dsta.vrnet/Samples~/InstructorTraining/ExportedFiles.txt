@@ -39,8 +39,12 @@ Scripts/Training/DemoControlPointer.cs
 Scripts/Training/DemoControlPointer.cs.meta
 Scripts/Training/DemoDesktopRig.cs
 Scripts/Training/DemoDesktopRig.cs.meta
+Scripts/Training/DemoInstructorDashboard.Review.cs
+Scripts/Training/DemoInstructorDashboard.Review.cs.meta
 Scripts/Training/DemoInstructorDashboard.cs
 Scripts/Training/DemoInstructorDashboard.cs.meta
+Scripts/Training/DemoLobbyPanel.cs
+Scripts/Training/DemoLobbyPanel.cs.meta
 Scripts/Training/DemoPortableConnect.cs
 Scripts/Training/DemoPortableConnect.cs.meta
 Scripts/Training/DemoReplay.cs

@@ -36,6 +36,25 @@ namespace DSTA.VRNet.Recording
             return result.OrderByDescending(info => info.Header?.StartedUtc, StringComparer.Ordinal).ToArray();
         }
 
+        /// <summary>Best-effort cap on finished recordings. Protect the latest, active readers and any excluded by the caller.</summary>
+        public int TrimToBudget(long maxBytes, Func<RecordingInfo, bool> eligible = null)
+        {
+            if (maxBytes <= 0 || IsRecording || IsSaving) return 0;
+            var finished = List().Where(r => r.Status == RecordingStatus.Complete).ToArray();
+            long used = finished.Sum(r => r.Size);
+            int removed = 0;
+            for (int i = finished.Length - 1; i > 0 && used > maxBytes; i--)
+            {
+                var info = finished[i];
+                if (info.IsProtected || (eligible != null && !eligible(info))) continue;
+                // Delete re-checks ownership under the same lock used by new readers.
+                if (!Delete(info.Id, out _)) continue;
+                used -= info.Size;
+                removed++;
+            }
+            return removed;
+        }
+
         public bool Delete(string id, out string error)
         {
             error = "";
@@ -53,6 +72,12 @@ namespace DSTA.VRNet.Recording
                         if (File.Exists(partial)) File.Delete(partial);
                         RecordingFiles.DeleteOptional(Path.Combine(_directory, canonical + RecordingFiles.MetadataSuffix));
                         RecordingFiles.DeleteOptional(path + ".index");
+                        foreach (var suffix in new[] { ".notes.json", ".analysis.json" })
+                        {
+                            var sidecar = Path.Combine(_directory, canonical + suffix);
+                            RecordingFiles.DeleteOptional(sidecar);
+                            RecordingFiles.DeleteOptional(sidecar + ".tmp");
+                        }
                         return true;
                     }
                     finally { RecordingFiles.Release(path); }

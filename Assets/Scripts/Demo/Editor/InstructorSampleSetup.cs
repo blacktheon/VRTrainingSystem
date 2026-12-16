@@ -37,6 +37,7 @@ public static class InstructorSampleSetup
             try
             {
                 var controls=prefab.GetComponent<TrainingControlNetwork>()??prefab.AddComponent<TrainingControlNetwork>();controls.Configure(Definitions());
+                if (!prefab.GetComponent<TrainingLobby>()) prefab.AddComponent<TrainingLobby>();
                 PrefabUtility.SaveAsPrefabAsset(prefab,"Assets/Prefabs/DemoSessionState.prefab");
             }
             finally{PrefabUtility.UnloadPrefabContents(prefab);}

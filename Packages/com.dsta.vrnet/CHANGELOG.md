@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 - 2026-12-16
+
+- Added an optional server-owned lobby with name and role validation, readiness, exercise selection, disconnect cleanup and late joining.
+- Extended the instructor sample with explicit training start, roster events, time and storage limits, bookmarks, participant filtering, feedback and offline review.
+- Added optional local PC archiving with verified resumable transfers, independent copies, evidence extraction and local Ollama suggestions cached on the instructor.
+- Added companion tests, multiplayer and recording regression tests, an opt-in Unity-to-PC round trip and setup instructions. Reimport the sample on both peers to use the new network prefab.
+
 ## 0.2.0 - 2026-12-02
 
 - Added opt-in server-owned shared button, toggle and dial controls with grab leases, validation, late-join state and accepted operation events.

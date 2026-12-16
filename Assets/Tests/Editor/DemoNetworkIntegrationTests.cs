@@ -112,6 +112,76 @@ public class DemoNetworkIntegrationTests
         Object.Destroy(sampleObject);yield return null;
     }
 
+    [UnityTest]
+    public IEnumerator LobbyDefersRecordingAndRejectsUnassignedControls()
+    {
+        PrepareEditor();
+        yield return new EnterPlayMode();
+        yield return RunLobby();
+    }
+
+    IEnumerator RunLobby()
+    {
+        _managers = new List<NetworkManager>();
+        _stateType = Type.GetType("DemoSessionState, Assembly-CSharp");
+        var core = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VRNetCore.prefab"));
+        var server = core.GetComponent<NetworkManager>();
+        var session = core.GetComponent<VRNetSession>();
+        _managers.Add(server); server.SetSingleton();
+        session.Config.serverPort = FreeUdpPort(); session.Config.discoveryPort = FreeUdpPort();
+        var type = Type.GetType("DemoTrainingSession, Assembly-CSharp");
+        var sample = new GameObject("Instructor").AddComponent(type);
+        type.GetField("Session").SetValue(sample, session);
+        type.GetField("Instructor").SetValue(sample, true);
+        var recorder = sample.GetComponent<VRNetRecorder>();
+        recorder.Store = _recordingStore = new RecordingStore(Path.GetFullPath("Library/InstructorIntegration/" + Guid.NewGuid().ToString("N")));
+        yield return null;
+        var open = type.GetMethod("CreateLobby");
+        Assert.IsNotNull(open, "Opening the instructor room must allow joining before recording.");
+        Assert.IsTrue((bool)open.Invoke(sample, new object[]{"Practice", session.Config.teamId}));
+        yield return Until(() => State(server) != null, "lobby spawned");
+        TrainingLobby Lobby(NetworkManager manager) => State(manager)?.GetComponent<TrainingLobby>();
+        Assert.IsFalse(Lobby(server).StartTraining(), "No ready player");
+        Assert.IsTrue(Lobby(server).SelectScenario(1));
+        var a = CreateClient(server, session, GuidA, "Device A");
+        var b = CreateClient(server, session, GuidB, "Device B");
+        Assert.IsTrue(a.StartClient()); Assert.IsTrue(b.StartClient());
+        yield return Until(() => Lobby(a)!=null && Lobby(b)!=null, "lobby replicated");
+        Assert.IsFalse(recorder.IsRecording);
+        Assert.IsFalse(State(a).GetComponent<TrainingControlNetwork>().Activate("toggle"));
+        Assert.IsTrue(Lobby(a).Submit("Alex",0,true));
+        yield return Until(() => Lobby(server).IsReady(a.LocalClientId), "role assignment");
+        Lobby(b).Submit("Sam",0,true);
+        yield return new WaitForSecondsRealtime(.15f);
+        Assert.IsFalse(Lobby(server).IsReady(b.LocalClientId));
+        Assert.IsFalse(Lobby(server).StartTraining(), "A connected user has no role");
+        Lobby(b).Submit("Sam",1,true);
+        yield return Until(() => Lobby(server).IsReady(b.LocalClientId), "second assignment");
+        Assert.IsTrue(Lobby(server).StartTraining());
+        yield return Until(() => recorder.IsRecording && Lobby(a).CanParticipate(a.LocalClientId), "live session");
+        Assert.IsFalse(Lobby(server).SelectScenario(0));
+        Assert.That(Lobby(a).Scenario, Is.EqualTo("Guided exercise"));
+        Assert.IsTrue(State(a).GetComponent<TrainingControlNetwork>().Activate("toggle"));
+        yield return Until(() => State(server).GetComponent<TrainingControlNetwork>().TryGetState("toggle",out var s) && s.Value==1, "live control");
+        ulong oldId = a.LocalClientId;
+        a.Shutdown();
+        yield return Until(() => !a.IsListening && !Lobby(server).IsReady(oldId),"vacant role");
+        Assert.IsTrue(a.StartClient());
+        yield return Until(() => a.IsConnectedClient && Lobby(a)!=null,"rejoin");
+        Lobby(a).Submit("Alex",0,true);
+        yield return Until(() => Lobby(server).CanParticipate(a.LocalClientId),"reclaimed role");
+        type.GetMethod("StopSession").Invoke(sample,null);
+        yield return Until(() => !recorder.Store.IsSaving,"saved");
+        var info = recorder.Store.List().Single();
+        Assert.That(info.Status,Is.EqualTo(RecordingStatus.Complete));
+        using var reader = RecordingReader.OpenProgressive(recorder.Store.PathFor(info.Id));
+        Assert.That(reader.Operations.Any(x=>x.ActorName=="Alex" && x.TargetId=="toggle"),Is.True);
+        Assert.That(reader.Read(0).Before.Actors.Single(x=>x.Id==GuidB).Name, Is.EqualTo("Sam"));
+        Assert.That(reader.Read(0).Before.Actors.Single(x=>x.Id==GuidB).Role, Is.EqualTo("Assistant"));
+        Assert.That(reader.Header.Scenario, Is.EqualTo("Guided exercise"));
+        Object.Destroy(sample.gameObject);
+    }
+
     IEnumerator RunTrainingScenario()
     {
         _managers = new List<NetworkManager>();

@@ -1,16 +1,17 @@
 {
   "name": "com.dsta.vrnet",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "VRNet Training Network",
-  "description": "Reusable VR training networking with dedicated tablet servers, avatar sync, reconnect, optional shared controls, operation history and local session recording/replay.",
+  "description": "Reusable VR training networking with dedicated tablet servers, avatar sync, reconnect, optional lobbies, shared controls, local session recording, replay, instructor feedback and local AI review.",
   "unity": "6000.0",
   "dependencies": {
-    "com.unity.netcode.gameobjects": "2.4.0"
+    "com.unity.netcode.gameobjects": "2.4.0",
+    "com.unity.modules.unitywebrequest": "1.0.0"
   },
   "samples": [
     {
       "displayName": "Instructor Training",
-      "description": "Tablet instructor UI, touch orbit, shared button/toggle/dial, recording and offline replay. Includes a headset-free client and XR rig binding example.",
+      "description": "Tablet lobby, named roles, touch orbit, practice controls, recording, bookmarks, offline replay and optional PC review. Includes a headset-free client and XR rig binding example.",
       "path": "Samples~/InstructorTraining"
     }
   ],

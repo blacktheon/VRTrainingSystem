@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using DSTA.VRNet.Avatar;
 using DSTA.VRNet.Core;
+using DSTA.VRNet.Archive;
 using DSTA.VRNet.Recording;
 using DSTA.VRNet.Training;
 using Unity.Netcode;
@@ -16,7 +17,20 @@ public sealed class DemoTrainingSession : MonoBehaviour, IRecordingSource
     public const string ProjectId = "vrnet-instructor-demo", ContentVersion = "1";
     public VRNetSession Session;
     public bool Instructor;
+    public string[] Roles = { "Operator", "Assistant", "Observer", "Coordinator" };
+    public string[] Scenarios = { "Free practice", "Guided exercise" };
+    [Min(1)] public int MinimumReady = 1;
+    [Min(0), Tooltip("Stop after this many seconds of training. Zero disables the time limit.")]
+    public int MaximumSessionSeconds = 3600;
+    [Min(0), Tooltip("Local recording budget in GB. Zero disables automatic deletion. Pending uploads are protected.")]
+    public float StorageLimitGB;
+    double _nextTrim;
+    public TrainingLobby Lobby { get; private set; }
+    public bool Waiting => Running && Lobby != null && Lobby.Phase == LobbyPhase.Waiting;
+    public string RecordingId { get; private set; }
+    readonly Dictionary<string, (string name, string role)> _identities = new();
     public DemoSpectatorCamera Spectator;
+    public VRNetArchive Archive { get; private set; }
     public VRNetRecorder Recorder { get; private set; }
     public DemoReplay Replay { get; private set; }
     public TrainingControlNetwork Controls { get; private set; }
@@ -50,6 +64,8 @@ public sealed class DemoTrainingSession : MonoBehaviour, IRecordingSource
     void Start()
     {
         if (Session == null) Session = VRNetSession.Instance;
+        if (Instructor) Archive = GetComponent<VRNetArchive>() ?? gameObject.AddComponent<VRNetArchive>();
+        else gameObject.AddComponent<DemoLobbyPanel>().Training = this;
         _network = Session != null ? Session.GetComponent<NetworkManager>() : null;
         if (_network != null) _network.OnPreShutdown += BeforeShutdown;
     }
@@ -65,29 +81,57 @@ public sealed class DemoTrainingSession : MonoBehaviour, IRecordingSource
         {
             if (Controls != null) Controls.OperationAccepted -= OperationAccepted;
             Controls = next;
+            Lobby = next != null ? next.GetComponent<TrainingLobby>() : null;
             _lighting = lighting;
             if (Instructor && Controls != null) Controls.OperationAccepted += OperationAccepted;
         }
         if (!Instructor) return;
+        if (Recorder.IsRecording && MaximumSessionSeconds > 0 && Recorder.Elapsed >= MaximumSessionSeconds)
+        {
+            RecordInstructor("Session time limit reached");
+            StopSession();
+            return;
+        }
+        if (StorageLimitGB > 0 && RecordingId != null && !NetworkBusy && !Replay.Active &&
+            !Recorder.IsRecording && !Recorder.Store.IsSaving && Time.unscaledTimeAsDouble >= _nextTrim)
+        {
+            _nextTrim = Time.unscaledTimeAsDouble + 30;
+            Recorder.Store.TrimToBudget((long)(StorageLimitGB * 1_000_000_000d),
+                info => Archive != null && (!Archive.Configured || Archive.Acknowledged(info)));
+        }
         // Also isolate replay when a project starts networking through VRNetSession directly.
         if (Replay.Active && NetworkBusy) { Replay.Close(); return; }
-        if (Running && Controls != null && _recordedState != Controls && !Recorder.Store.IsSaving)
+        if (Running && !Waiting && Controls != null && _recordedState != Controls && !Recorder.Store.IsSaving)
         {
             _recordedState = Controls;
-            _operations.Clear(); OperationRevision++; _players.Clear();
+            _operations.Clear(); OperationRevision++; _players.Clear(); _identities.Clear();
             var header = new RecordingHeader
             {
-                SessionId = Guid.NewGuid().ToString("N"), Title = Title,
+                SessionId = Guid.NewGuid().ToString("N"), Title = Title, Scenario = Lobby?.Scenario ?? "",
                 StartedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 ProjectId = ProjectId, ContentVersion = ContentVersion, SampleRate = 10
             };
             if (Recorder.Begin(header, this))
-                RecordInstructor("Create session", Title);
+            {
+                RecordingId = header.SessionId;
+                RecordInstructor("Start training", header.Scenario);
+            }
             else Error = Recorder.Error;
         }
         if (!Running && Recorder.IsRecording) Recorder.Finish("Network stopped");
-        if (Running && Time.unscaledTimeAsDouble >= _nextRoster)
+        if (Recorder.IsRecording && Time.unscaledTimeAsDouble >= _nextRoster)
         { _nextRoster = Time.unscaledTimeAsDouble + .2; RecordRosterChanges(); }
+    }
+
+    public bool CreateLobby(string title, string team)
+    {
+        if (!CreateSession(title, team)) return false;
+        foreach (var obj in Session.GetComponent<NetworkManager>().SpawnManager.SpawnedObjectsList)
+            if (obj.TryGetComponent<TrainingLobby>(out var lobby) && lobby.Open(Roles, Scenarios, MinimumReady))
+            { Lobby = lobby; return true; }
+        Session.StopSession();
+        Error = "Check the lobby prefab, role names, minimum attendance and exercise list.";
+        return false;
     }
 
     public bool CreateSession(string title, string team)
@@ -97,7 +141,7 @@ public sealed class DemoTrainingSession : MonoBehaviour, IRecordingSource
         { Error = "Finish training, saving or replay before creating a session."; return false; }
         Title = string.IsNullOrWhiteSpace(title) ? "Training exercise" : title.Trim().Substring(0, Math.Min(80, title.Trim().Length));
         if (!string.IsNullOrWhiteSpace(team)) Session.Config.teamId = team.Trim();
-        _recordedState = null;
+        RecordingId = null; Lobby = null; _recordedState = null;
         Session.StartServer();
         if (!Session.IsServerRunning) Error = "Server could not start. Check the port and connection status.";
         return Session.IsServerRunning;
@@ -113,7 +157,7 @@ public sealed class DemoTrainingSession : MonoBehaviour, IRecordingSource
     void BeforeShutdown() => Recorder.Finish("Network shutdown");
     public void ToggleDayNight()
     {
-        if (Instructor && Running && _lighting != null && _lighting.ToggleDayNight())
+        if (Instructor && Running && !Waiting && _lighting != null && _lighting.ToggleDayNight())
             RecordInstructor("Lighting", _lighting.IsNight ? "Night" : "Day");
     }
     public void RecordInstructor(string label, string detail = "")
@@ -136,13 +180,13 @@ public sealed class DemoTrainingSession : MonoBehaviour, IRecordingSource
 
     void OperationAccepted(TrainingOperation value)
     {
-        if (!Running) return;
+        if (!Running || Waiting) return;
         string id = "instructor", name = "Instructor";
         if (!value.IsInstructor)
         {
             var player = Session.Registry.AllPlayers.FirstOrDefault(x => x.ClientId == value.ClientId);
             id = player?.PlayerGuid ?? value.ClientId.ToString(CultureInfo.InvariantCulture);
-            name = player?.PlayerName ?? "Trainee";
+            name = player == null ? "Trainee" : Identity(player).name;
         }
         string phase = value.Phase == TrainingOperationPhase.Begin ? "Started" : value.Phase == TrainingOperationPhase.End ? "Released" : "Changed";
         string detail = value.Reason == TrainingOperationReason.Interaction ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) : value.Reason.ToString();
@@ -156,13 +200,20 @@ public sealed class DemoTrainingSession : MonoBehaviour, IRecordingSource
         OperationRevision++;
         if (Recorder.IsRecording) Recorder.RecordOperation(operation);
     }
+    (string name, string role) Identity(VRNetPlayerRegistry.PlayerRecord player)
+    {
+        if (player.Connected && Lobby != null && Lobby.TryGet(player.ClientId, out var member) && member.Ready)
+            _identities[player.PlayerGuid] = (member.Name, Lobby.RoleAt(member.Role));
+        return _identities.TryGetValue(player.PlayerGuid, out var known) ? known : (player.PlayerName, "");
+    }
+
     void RecordRosterChanges()
     {
         foreach (var player in Session.Registry.AllPlayers)
         {
             if (_players.TryGetValue(player.PlayerGuid, out bool connected) && connected == player.Connected) continue;
             _players[player.PlayerGuid] = player.Connected;
-            Observe(new RecordedOperation { ActorId = player.PlayerGuid, ActorName = player.PlayerName,
+            Observe(new RecordedOperation { ActorId = player.PlayerGuid, ActorName = Identity(player).name,
                 TargetId = "roster", Label = "Connection", Phase = player.Connected ? "Joined" : "Disconnected" });
         }
     }
@@ -177,7 +228,7 @@ public sealed class DemoTrainingSession : MonoBehaviour, IRecordingSource
                 if (player.Connected && _network != null && _network.SpawnManager != null)
                     foreach (var obj in _network.SpawnManager.SpawnedObjectsList)
                         if (obj != null && obj.OwnerClientId == player.ClientId && obj.TryGetComponent<VRNetAvatar>(out var found)) { avatar = found; break; }
-                actors.Add(new RecordedActor { Id = player.PlayerGuid, Name = player.PlayerName, Connected = player.Connected,
+                actors.Add(new RecordedActor { Id = player.PlayerGuid, Name = Identity(player).name, Role = Identity(player).role, Connected = player.Connected,
                     Root = Pose(avatar != null ? avatar.transform : null), Head = Pose(avatar != null ? avatar.Head : null),
                     LeftHand = Pose(avatar != null ? avatar.LeftHand : null), RightHand = Pose(avatar != null ? avatar.RightHand : null) });
             }

@@ -3,25 +3,21 @@
 This repository is a **Unity playground project** for developing **VRNet Training Network**
 (`com.dsta.vrnet`) — a reusable multiplayer networking package for VR training applications.
 The package itself lives in [`Packages/com.dsta.vrnet/`](Packages/com.dsta.vrnet/) as an
-embedded UPM package; everything under `Assets/` is the **reference integration and demo**,
-and is the reference integration. A small SDK-neutral subset is exported into the
+embedded UPM package. The `Assets/` folder contains the **reference integration and demo**. A small SDK-neutral subset is exported into the
 package's optional **Instructor Training** sample for consumers to import.
 
-## Instructor training sample (0.2)
+## Instructor training sample (0.3)
 
-The tablet now supports named session creation, stable touch orbit/pinch,
-operation history, local JSON recording and offline replay. The shared practice
-button, toggle and dial demonstrate ownership, late joining and accepted actions.
-Replay shows recorded head/hand ghosts, supports 0.25x–4x speed, timeline scrubbing
-and operation jumps. Poses target 10 Hz independently of rendering FPS.
+Install the package and import **Instructor Training** from Package Manager to try
+the tablet and portable test client. Create a lobby, confirm names and roles, pick
+an exercise and press **Start training** to begin 10 Hz recording. Replay supports
+a timeline, variable speed, recorded poses and controls, event jumps, bookmarks
+and individual feedback. An optional PC archive provides resumable uploads and
+local automated review. Recording, uploads and review are opt-in.
 
-- Existing Quest/tablet scenes: `Assets/Scenes/ClientDemoScene.unity` and `ServerDemoScene.unity`.
-- Simple SDK-neutral pair: `Assets/Scenes/DesktopClientDemo.unity` and `PortableInstructorDemo.unity`.
-- Authoring menus: **VRNet → Setup Instructor Training Sample** and **VRNet → Export Importable Instructor Sample**.
-- [Setup, extension API and smoke test](Packages/com.dsta.vrnet/Documentation~/InstructorTraining.md).
-
-All new package behavior is opt-in. Core networking/avatar APIs are unchanged;
-this work does not modify STBC or refresh its pinned VRNet revision.
+- Start with the [integration guide and smoke test](Packages/com.dsta.vrnet/Documentation~/InstructorTraining.md) and [PC setup](Packages/com.dsta.vrnet/Backend~/README.md).
+- The playground includes `Assets/Scenes/ClientDemoScene.unity` and `ServerDemoScene.unity` for the headset and instructor, and `DesktopClientDemo.unity` and `PortableInstructorDemo.unity` for desktop testing.
+- Regenerate the examples with **VRNet → Setup Instructor Training Sample** and **VRNet → Export Importable Instructor Sample**.
 
 VRNet provides, per training team:
 

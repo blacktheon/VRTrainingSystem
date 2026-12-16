@@ -1,39 +1,47 @@
-# Instructor training tools
+# Instructor Training
 
-These features are opt-in additions to VRNet. Existing projects keep their current
-connection/avatar behavior and do not start recording or receive new scene objects.
-STBC integration is deliberately unchanged by this release.
+Choose the pieces your project needs. Installing VRNet alone does not add a lobby,
+start recording, provision a server or upload data. The optional sample shows a
+complete instructor and client pair. Standalone projects can call the same APIs
+without importing either scene.
 
-## Try the reference project
+## Run the sample
 
-1. In VRTrainingSystem, use **VRNet → Setup Instructor Training Sample** if regenerating the examples.
-2. Open `Assets/Scenes/ServerDemoScene.unity` for the existing environment, or `PortableInstructorDemo.unity` for the simple practice room. Press Play.
-3. Select **Create session**, enter a title and the team ID used by clients, then create it. The instructor displays recording time and `10 Hz`.
-4. Connect a client from `ClientDemoScene` with the existing Meta rig, or use `DesktopClientDemo` in a second Unity/player instance. Desktop: enter the tablet/server IP; WASD moves and right-drag turns. LAN discovery remains available.
-5. Hold/release the practice button, toggle the switch and drag the dial. In VR, hold an index trigger within 25 cm of a control; move a held dial left/right. Other projects can call the interaction adapter's methods from their own XR framework.
-6. The instructor sees one start/release per hold, one toggle change, and a brief control highlight. Continuous dial values synchronize without filling the operation history.
-7. Stop the session, wait for saving, and choose **Replay / Recordings → Play**. Blue ghosts show recorded heads and hands. Play/pause, choose 0.25x–4x, drag the timeline, or open **Operations** and jump to a timestamp. Replay requires live networking to be stopped.
-8. Exit replay and create another session. A new recording and fresh control state are created. Delete an expendable recording through the library confirmation dialog.
+1. Install `https://github.com/blacktheon/VRTrainingSystem.git?path=/Packages/com.dsta.vrnet#develop` in Unity 6. In Package Manager select **VRNet Training Network → Samples → Instructor Training → Import**. Use the Input System and UGUI. The supplied materials use URP.
+2. Run the imported **Scenes/ServerDemoScene** in the Editor or a tablet player with headset XR startup disabled. Choose **Create lobby** and enter a title and team ID. Recording stays off while waiting.
+3. Run the imported **Scenes/ClientDemoScene** in another instance with the same team ID. Connect by LAN discovery or IP, enter a name, choose a role and confirm readiness. Another client cannot occupy that role. Try disconnecting and joining again.
+4. On the instructor, tap the exercise to change it. Press **Start training**. Confirm that recording begins now. Use one finger to orbit and two to zoom. Try the practice button, toggle and dial. Place a **Bookmark** during training.
+5. Choose **Stop & save**, wait for the save to finish, then **Replay / Recordings → Play**. Try the timeline, speed controls (0.25× to 4×), and **Operations** for timestamp jumps. Blue avatars show recorded heads and hands. Replay requires networking to be stopped.
+6. Open **Review** to filter by participant, jump to bookmarks, edit notes, read or dismiss review flags and give **Feedback**. Close replay and reopen the recording to check persistence. These local tools work without a PC.
+7. For archive and automated review, follow the [optional PC setup](../Backend~/README.md). The sample pairs through **Replay / Recordings → PC archive**.
 
-Recording frequency is independent of rendering FPS. The tablet build menu remains
-**VRNet → Build Tablet Server APK** (`Builds/VRNet-TabletServer.apk`); it uses the
-server scene and temporarily disables XR through the existing build scope. Client
-builds use the separate client scene/app ID. Hardware touch/Quest tracking still
-need device smoke testing after any input or XR changes.
+The playground uses `Assets/Scenes/PortableInstructorDemo.unity` and
+`DesktopClientDemo.unity` for this portable pair. Its `ServerDemoScene` and
+`ClientDemoScene` demonstrate the existing tablet and Meta rig instead. Use
+**VRNet → Build Tablet Server APK** in the playground for the tablet build.
+The exported sample has its own namespace, GUIDs and filtered network prefab list.
+Use the same network prefabs on both peers. Reimport the sample explicitly when
+upgrading and back up any edited sample files first.
 
-## Import into another project
+The portable client does not require the Meta SDK. Register your XR root, head and
+hands with `VRNetSession.SetLocalRig` once per client. In the example XR lobby,
+move the right stick to select a letter, press A to add or B to remove it, X to
+cycle roles, and click the right stick to confirm or edit. Replace this adapter
+with your own keyboard or XR input as needed.
 
-Install VRNet through Unity Package Manager, then import **Instructor Training**
-from Samples. Use Unity 6, UGUI (`com.unity.ugui`) and the Input System
-(`com.unity.inputsystem`); enable the Input System in Player Settings. The sample
-materials are authored with the reference project's URP. Use your project's
-equivalent materials if using another render pipeline.
+## Add a lobby to an existing project
 
-The imported sample has its own namespace, GUIDs and filtered network prefab list.
-It contains a simple environment and desktop rig, with no Meta SDK dependency.
-Replace that rig with your own and register root/head/hands through
-`VRNetSession.SetLocalRig`. Keep exactly one rig registration active per client.
-Use the same sample network prefab/catalog on the server and all clients.
+Add `DSTA.VRNet.Training.TrainingLobby` to the shared, server-spawned
+`NetworkObject` prefab on every peer. Keep network component order identical.
+Set **Roles**, **Scenarios** and **Minimum Ready** on the sample's
+`DemoTrainingSession` or supply your own lists at runtime.
+
+- After the server spawns the object, call `lobby.Open(roles, scenarios, minimumReady)`. Each catalog accepts 1–64 distinct, nonempty labels up to 60 UTF-8 bytes each. Check the Boolean return before showing the waiting screen.
+- On a client call `lobby.Submit(displayName, roleIndex, ready)`. Render the replicated roster with `MemberAt`, `RoleAt` and `TryGet`. Check `LastRejection` on the submitting client. The server validates requests against the sender and releases the slot on disconnect.
+- On the instructor use `SelectScenario(index)`. `CanStart` requires the configured minimum and readiness from every connected member. Call `StartTraining()` and start recording on the server when `PhaseChanged` reaches `LobbyPhase.Running`. Use `Scenario` as the selected label. The consuming project decides what to load for that selection.
+- For your own server RPCs, check `CanParticipate(senderId)` and your project's role policy. The sample shared controls check participation when a lobby is present. Clients connecting mid-session can claim a vacant role before participating. Stop the network session to close the room.
+
+See `DemoTrainingSession`, `DemoLobbyPanel` and `DemoInstructorDashboard` in the sample for a working integration. Existing projects without a lobby retain direct session startup.
 
 ## Shared controls
 
@@ -52,7 +60,7 @@ Client method success means a request was queued; the server validates it. Two u
 cannot author the same held control. Holds expire after two seconds without renewal
 and release on disconnect. Interaction tokens reject stale releases/updates. The
 sample renews every 0.4 seconds, coalesces dial traffic and flushes the final value.
-Role permissions are intentionally outside this first generic sample.
+The project owns role-specific permissions for individual controls.
 
 ## Recording another project's state
 
@@ -100,5 +108,31 @@ reformatting the whole document prevents incremental reading.
 The first playable frame and scene presentation can take additional time; this is
 not a guarantee that every recording opens in exactly ten seconds.
 
-No upload service or backend configuration is included in this release. Keep or
-distribute a recording together with the compatible project's assets/presenter.
+The sample defaults to a one-hour training limit. Set **Maximum Session Seconds**
+to zero to disable it. **Storage Limit GB** defaults to zero, disabling automatic
+deletion. When enabled the sample applies `RecordingStore.TrimToBudget` after a
+session ends. It accounts for completed recording JSON bytes, keeps the newest
+recording, skips protected readers and preserves unacknowledged files when the
+archive is configured. Indexes and sidecars occupy additional space. Protected
+files can keep usage above the requested budget.
+
+## Bookmarks, assessment and PC feedback
+
+Call `recorder.Store.Review(sessionId)` for the local review. Use `Bookmark`,
+`EditBookmark`, `RemoveBookmark`, `Assess` and `Dismiss`. Keep actor IDs stable
+between snapshots and events to support filtering. A local `.notes.json` sidecar
+keeps annotations independent of the immutable timeline. Copy the matching
+project assets and presenter when moving recordings between installations.
+
+For an optional archive add `DSTA.VRNet.Archive.VRNetArchive` on the instructor's
+recorder object. Use `Configure(setupJson, address, enabled, review, out error)`
+after pairing. Both switches default off. Enabling uploads queues all eligible
+completed recordings in the store, including historical ones. Call
+`StatusFor(info)` for transfer status, `Report(id)` for a cached debrief and
+`ReviewRevision` to refresh a view. Use the recording ID and timestamp on each
+flag to open the corresponding replay. Instructor decisions stay local.
+
+The PC companion reads VRNet versioned recordings. Existing applications with
+custom session formats, exercise logic, archive services or scene bindings keep
+those integrations unless they explicitly adapt them. See the
+[PC guide](../Backend~/README.md) for the evidence rules, model and test procedure.

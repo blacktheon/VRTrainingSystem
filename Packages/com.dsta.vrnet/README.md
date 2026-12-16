@@ -4,19 +4,17 @@ Multiplayer networking for VR training: a dedicated Android-tablet server per te
 team-scoped LAN discovery, owner-authoritative avatar sync, and automatic reconnect.
 Built on Unity Netcode for GameObjects 2.x.
 
-## Optional instructor training tools (0.2)
+## Optional instructor training tools (0.3)
 
-Core networking remains usable on its own. `DSTA.VRNet.Training` adds opt-in shared
-button/toggle/dial authority, accepted operation events, a touch filter and passive
-playback clock. `DSTA.VRNet.Recording` adds pose/project-state snapshots, timestamped
-operations, bounded background file writing and indexed offline replay reading.
-No component is added to existing scenes automatically.
+- `DSTA.VRNet.Training` provides server-controlled lobbies, roles, exercise selection, ready checks and shared controls.
+- `DSTA.VRNet.Recording` records poses, application state and events for indexed replay, bookmarks and instructor assessments.
+- `DSTA.VRNet.Archive` optionally uploads completed sessions and returns timestamped review flags from your local PC. Upload and automated review are off by default.
 
-Import **Instructor Training** from this package's Samples tab for a tablet scene
-and a desktop test client. The sample uses UGUI and the Input System; the playground
-also demonstrates the existing Meta rig integration. Meta SDK is not a package
-dependency. See [Instructor guide](Documentation~/InstructorTraining.md) for setup,
-storage, extension points and a smoke test.
+Import **Instructor Training** from the Samples tab for a working instructor scene
+and desktop client. The sample uses UGUI and Input System, with no Meta SDK
+dependency. Existing scenes keep their own startup and recording policies.
+See the [instructor guide](Documentation~/InstructorTraining.md) and
+[optional .NET PC companion](Backend~/README.md).
 
 ## Install (other projects)
 

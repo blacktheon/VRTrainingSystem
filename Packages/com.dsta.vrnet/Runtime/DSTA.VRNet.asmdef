@@ -2,6 +2,7 @@
   "name": "DSTA.VRNet",
   "rootNamespace": "DSTA.VRNet",
   "references": [
+    "Unity.Collections",
     "Unity.Netcode.Runtime",
     "Unity.Netcode.Components",
     "Unity.Networking.Transport"

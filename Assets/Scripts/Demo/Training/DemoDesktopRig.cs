@@ -10,6 +10,7 @@ public sealed class DemoDesktopRig : MonoBehaviour
     void Start() { VRNetSession.SetLocalRig(transform,Head,LeftHand,RightHand); _yaw=transform.eulerAngles.y; }
     void Update()
     {
+        if (UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject?.GetComponent<UnityEngine.UI.InputField>()?.isFocused == true) return;
         var keys=Keyboard.current;
         if(keys!=null)
         {
