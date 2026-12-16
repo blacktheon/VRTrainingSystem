@@ -7,6 +7,7 @@ public static class DemoTrainingUI
 {
     public static readonly Color Background = new(.035f,.065f,.105f,.98f), PanelColor = new(.065f,.11f,.17f,.98f), ButtonColor = new(.12f,.25f,.37f,1);
     static Font _font;
+    internal static Font TabletFont => Font;
     static Font Font => _font != null ? _font : _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
     public static Canvas Canvas(string name)
     {

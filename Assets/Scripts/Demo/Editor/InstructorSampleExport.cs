@@ -12,7 +12,7 @@ using UnityEngine;
 public static class InstructorSampleExport
 {
     public const string OutputPath = "Packages/com.dsta.vrnet/Samples~/InstructorTraining";
-    public const string VerificationImportPath = "Assets/Samples/VRNet/0.3.0/InstructorTraining";
+    public const string VerificationImportPath = "Assets/Samples/VRNet/0.3.1/InstructorTraining";
     const string AssemblyName = "VRNet.InstructorSample";
     const string SampleNamespace = "DSTA.VRNet.Samples";
     const string ManifestName = "ExportedFiles.txt";
@@ -136,6 +136,7 @@ public static class InstructorSampleExport
     {
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         var pending = new Queue<string>(ScenePaths.Concat(PrefabPaths).Concat(scripts.OrderBy(value => value, StringComparer.Ordinal)));
+        pending.Enqueue("Assets/Settings/VRNetInstructorIcons-LICENSE.txt");
         var allowedPrefabs = new HashSet<string>(PrefabPaths.Skip(1).Select(AssetDatabase.AssetPathToGUID), StringComparer.OrdinalIgnoreCase);
         while (pending.Count > 0)
         {

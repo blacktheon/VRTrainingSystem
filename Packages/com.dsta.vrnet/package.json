@@ -1,6 +1,6 @@
 {
   "name": "com.dsta.vrnet",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "displayName": "VRNet Training Network",
   "description": "Reusable VR training networking with dedicated tablet servers, avatar sync, reconnect, optional lobbies, shared controls, local session recording, replay, instructor feedback and local AI review.",
   "unity": "6000.0",
@@ -11,7 +11,7 @@
   "samples": [
     {
       "displayName": "Instructor Training",
-      "description": "Tablet lobby, named roles, touch orbit, practice controls, recording, bookmarks, offline replay and optional PC review. Includes a headset-free client and XR rig binding example.",
+      "description": "Tablet Live, Replay and Feedback workspace with a lobby, named roles, touch orbit, practice controls, recording, bookmarks, offline replay and optional PC review. Includes a headset-free client and XR rig binding example.",
       "path": "Samples~/InstructorTraining"
     }
   ],

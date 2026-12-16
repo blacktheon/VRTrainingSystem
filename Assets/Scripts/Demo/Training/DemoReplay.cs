@@ -17,6 +17,8 @@ public sealed class DemoReplay : MonoBehaviour
     public bool Closing => _closing;
     public string Error { get; private set; } = "";
     public string Title { get; private set; } = "";
+    public string SessionTitle { get; private set; } = "";
+    public string Scenario { get; private set; } = "";
     public string OpenedId { get; private set; }
     public float Progress => _progress;
     public DemoTrainingSession.RoomState Room { get; private set; }
@@ -27,6 +29,27 @@ public sealed class DemoReplay : MonoBehaviour
     public RecordedActor[] Participants => _sample?.Before?.Actors ?? Array.Empty<RecordedActor>();
     public string ParticipantLabel => string.IsNullOrEmpty(_actor) ? "All participants" :
         Participants.FirstOrDefault(a=>a.Id == _actor)?.Name ?? "Selected participant";
+
+    public string FilterActor => _actor;
+    double _from, _until = double.PositiveInfinity;
+    public void FilterRange(double from, double until)
+    {
+        _from = from;
+        _until = until;
+        RequestOperationPage(0);
+    }
+
+    static int FirstAt(RecordingEventFilter events, double time)
+    {
+        int lo = 0, hi = events.Count;
+        while (lo < hi)
+        {
+            int m = lo + (hi - lo) / 2;
+            if (events[m].Time < time) lo = m + 1;
+            else hi = m;
+        }
+        return lo;
+    }
 
     public void NextParticipant()
     {
@@ -78,9 +101,11 @@ public sealed class DemoReplay : MonoBehaviour
         string path;
         try { path = Training.Recorder.Store.PathFor(info.Id); }
         catch (Exception error) { Error = error.Message; return false; }
-        OpenedId = info.Id; Title = info.Header?.Title ?? info.Id;
+        OpenedId = info.Id; Title = SessionTitle = info.Header?.Title ?? info.Id;
+        Scenario = info.Header?.Scenario ?? "";
         if (!string.IsNullOrWhiteSpace(info.Header?.Scenario)) Title += " · " + info.Header.Scenario;
         Training.Archive?.ReviewOnOpen(info.Id);
+        _from = 0; _until = double.PositiveInfinity;
         _events = new RecordingEventFilter(); _actor = ""; ImportantOnly = true;
         _progress = 0; _cancel = new CancellationTokenSource(); var token = _cancel.Token;
         Clock = new TrainingPlaybackClock(); _sample = null; Room = null;
@@ -179,17 +204,19 @@ public sealed class DemoReplay : MonoBehaviour
             var events = _events;
             string actor = _actor;
             bool important = ImportantOnly;
+            double from = _from, until = _until;
             _reading = Task.Run(() =>
             {
                 if (index) reader.IndexMore(.008, token);
                 token.ThrowIfCancellationRequested();
                 events.Update(reader.Operations, actor, important);
-                int count = events.Count;
+                int first = FirstAt(events, from);
+                int count = FirstAt(events, until) - first;
                 RecordedOperation[] operations = null;
                 if (pageVersion != appliedPage || count != oldCount)
                 {
                     var rows = new List<RecordedOperation>();
-                    for (int i = page * 10; i < count && i < page * 10 + 10; i++) rows.Add(events[i]);
+                    for (int i = page * 10; i < count && i < page * 10 + 10; i++) rows.Add(events[first + i]);
                     operations = rows.ToArray();
                 }
                 return new ReadResult { Version = version, Sample = reader.Read(requested), Duration = reader.Duration,

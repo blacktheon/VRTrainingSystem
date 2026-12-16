@@ -11,23 +11,58 @@ without importing either scene.
 2. Run the imported **Scenes/ServerDemoScene** in the Editor or a tablet player with headset XR startup disabled. Choose **Create lobby** and enter a title and team ID. Recording stays off while waiting.
 3. Run the imported **Scenes/ClientDemoScene** in another instance with the same team ID. Connect by LAN discovery or IP, enter a name, choose a role and confirm readiness. Another client cannot occupy that role. Try disconnecting and joining again.
 4. On the instructor, tap the exercise to change it. Press **Start training**. Confirm that recording begins now. Use one finger to orbit and two to zoom. Try the practice button, toggle and dial. Place a **Bookmark** during training.
-5. Choose **Stop & save**, wait for the save to finish, then **Replay / Recordings → Play**. Try the timeline, speed controls (0.25× to 4×), and **Operations** for timestamp jumps. Blue avatars show recorded heads and hands. Replay requires networking to be stopped.
-6. Open **Review** to filter by participant, jump to bookmarks, edit notes, read or dismiss review flags and give **Feedback**. Close replay and reopen the recording to check persistence. These local tools work without a PC.
-7. For archive and automated review, follow the [optional PC setup](../Backend~/README.md). The sample pairs through **Replay / Recordings → PC archive**.
+5. Choose **Stop session → Stop and save**, wait for saving, then **Replay → Play**. Try the timeline, speed menu (0.25× to 4×) and event timestamps. Recorded heads and hands use the participant colors. Stop networking before playback.
+6. Under **Saved**, tap a bookmark and edit its note. Open **Feedback**, choose a participant and save an assessment. Hide feedback, return to Live and reopen the recording to check persistence. These tools work without a PC.
+7. For automated review, follow the [optional PC setup](../Backend~/README.md). Pair through **Replay → PC archive**.
 
 The playground uses `Assets/Scenes/PortableInstructorDemo.unity` and
 `DesktopClientDemo.unity` for this portable pair. Its `ServerDemoScene` and
 `ClientDemoScene` demonstrate the existing tablet and Meta rig instead. Use
 **VRNet → Build Tablet Server APK** in the playground for the tablet build.
 The exported sample has its own namespace, GUIDs and filtered network prefab list.
-Use the same network prefabs on both peers. Reimport the sample explicitly when
-upgrading and back up any edited sample files first.
+Use the same network prefabs on both peers. Updating the package does not
+refresh files already imported under Assets/Samples. Before reimporting,
+back up any customizations and move the previous sample outside Assets.
+Keep only one imported copy to avoid duplicate assembly names and asset GUIDs.
 
 The portable client does not require the Meta SDK. Register your XR root, head and
 hands with `VRNetSession.SetLocalRig` once per client. In the example XR lobby,
 move the right stick to select a letter, press A to add or B to remove it, X to
 cycle roles, and click the right stick to confirm or edit. Replace this adapter
 with your own keyboard or XR input as needed.
+
+## Reuse the tablet design
+
+The instructor uses a navy header, a room camera, a collapsible drawer and a
+bottom action bar. The portable sample renders these with Unity UI and its
+bundled icon sheet. All tablet views belong to the sample. Importing or updating
+the networking library alone leaves existing project interfaces in place.
+
+| View | Use it for |
+| --- | --- |
+| **Live** | Open the lobby, select the exercise and wait for each participant to be ready. Tap a name to follow them, or **Overview** to return. Orbit with one finger and pinch or use **+** and **−** to zoom. |
+| **Controls** | Inspect the example button, switch and dial. During replay the values come from the recorded state. |
+| **Activity** and **Saved** | Inspect recent actions and place a bookmark without stopping training. Tap the pencil to edit its note. |
+| **Replay** | After stopping, open a recording and select **Full session** or a time section. Tap a timestamp in **Flags**, **Events** or **Saved**. Filter by participant and choose important or all events. Use the scrubber, ten-second jumps and speed menu. **Live** exits replay. |
+| **Feedback** | Pause the replay and select a participant to review evidence, rate the full session and save a private note. **Hide feedback** returns to the replay. |
+
+### Where to customize
+
+1. Select **Instructor training sample** in the imported server scene. Change **Brand** on `DemoInstructorDashboard`. Set roles and exercises on `DemoTrainingSession`. Keep the same protocol and network prefab on both peers.
+2. Use `DemoTabletUI` for colors, icons and buttons. `DemoTabletSurface` draws the rounded edges, gradients and shadows. The Lucide attribution accompanies the atlas under `Settings`.
+3. Customize the instructor's tools in `DemoInstructorDashboard.Drawer.cs`. `BuildControls` and `RefreshControls` are the example for replacing the control display. Leave input and simulation in the consuming project.
+4. The sample splits a recording into up to four equal time sections. Replace the boundary calculation in `DemoInstructorDashboard.Review.cs` with exercise-specific intervals if your recordings contain them. Keep the timeline, events, flags and saved moments on the same boundaries.
+5. `DemoInstructorDashboard.Feedback.cs` owns the private assessment page. `DemoInstructorDashboard.Dialogs.cs` owns the local recording library, archive pairing, notes and confirmation dialogs. The portable server's optional `DemoPracticeFloor` adds the visual grid.
+
+### Example screens
+
+These Unity renders use simulated participants and a sample recording. The sample does not install these records on your device.
+
+![Live instructor workspace](Tablet/Live.png)
+
+![Replay with time sections and saved moments](Tablet/Replay.png)
+
+![Individual instructor feedback](Tablet/Feedback.png)
 
 ## Add a lobby to an existing project
 

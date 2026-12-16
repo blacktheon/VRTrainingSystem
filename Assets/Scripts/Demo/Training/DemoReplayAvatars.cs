@@ -10,21 +10,24 @@ public sealed class DemoReplayAvatars : MonoBehaviour
     sealed class Ghost { public GameObject Root; public Transform Head, Left, Right; }
     readonly Dictionary<string, Ghost> _ghosts = new();
     public Transform[] Targets { get; private set; } = Array.Empty<Transform>();
-    Material _material;
+    readonly Material[] _palette = new Material[DemoTabletUI.PeopleColors.Length];
     public void Present(RecordingSample sample, double time)
     {
         if (sample?.Before == null) return;
         foreach (var ghost in _ghosts.Values) ghost.Root.SetActive(false);
         float blend = sample.AfterTime > sample.BeforeTime ? Mathf.Clamp01((float)((time - sample.BeforeTime) / (sample.AfterTime - sample.BeforeTime))) : 0;
-        foreach (var actor in sample.Before.Actors ?? Array.Empty<RecordedActor>())
+        var actors = sample.Before.Actors ?? Array.Empty<RecordedActor>();
+        for (int i = 0; i < actors.Length; i++)
         {
+            var actor = actors[i];
             if (!actor.Connected || actor.Head == null || !actor.Head.Available) continue;
             if (!_ghosts.TryGetValue(actor.Id, out var ghost))
             {
-                if (_material == null) _material = DemoControlBoard.CreateMaterial(new Color(.2f, .8f, 1f));
+                int color = i % _palette.Length;
+                var material = _palette[color] ??= DemoControlBoard.CreateMaterial(DemoTabletUI.PeopleColors[color]);
                 var root = new GameObject("Recorded " + actor.Name); root.transform.SetParent(transform, false);
-                ghost = new Ghost { Root = root, Head = Part(root.transform, "Head", new Vector3(.22f,.25f,.25f)),
-                    Left = Part(root.transform, "Left hand", new Vector3(.1f,.12f,.18f)), Right = Part(root.transform, "Right hand", new Vector3(.1f,.12f,.18f)) };
+                ghost = new Ghost { Root = root, Head = Part(material, root.transform, "Head", new Vector3(.22f,.25f,.25f)),
+                    Left = Part(material, root.transform, "Left hand", new Vector3(.1f,.12f,.18f)), Right = Part(material, root.transform, "Right hand", new Vector3(.1f,.12f,.18f)) };
                 _ghosts.Add(actor.Id, ghost);
             }
             ghost.Root.SetActive(true); ghost.Head.name = actor.Name;
@@ -36,10 +39,10 @@ public sealed class DemoReplayAvatars : MonoBehaviour
         }
         Targets = _ghosts.Values.Where(x => x.Root.activeSelf).Select(x => x.Head).ToArray();
     }
-    Transform Part(Transform parent, string label, Vector3 scale)
+    static Transform Part(Material material, Transform parent, string label, Vector3 scale)
     {
         var part = GameObject.CreatePrimitive(PrimitiveType.Cube); part.name = label; part.transform.SetParent(parent, false);
-        part.transform.localScale = scale; Destroy(part.GetComponent<Collider>()); part.GetComponent<Renderer>().sharedMaterial = _material;
+        part.transform.localScale = scale; Destroy(part.GetComponent<Collider>()); part.GetComponent<Renderer>().sharedMaterial = material;
         return part.transform;
     }
     static void Apply(Transform target, RecordedPose before, RecordedPose after, float blend)
@@ -56,5 +59,9 @@ public sealed class DemoReplayAvatars : MonoBehaviour
         foreach (var ghost in _ghosts.Values) if (ghost.Root != null) Destroy(ghost.Root);
         _ghosts.Clear(); Targets = Array.Empty<Transform>();
     }
-    void OnDestroy() { Clear(); if (_material != null) Destroy(_material); }
+    void OnDestroy()
+    {
+        Clear();
+        foreach (var material in _palette) if (material != null) Destroy(material);
+    }
 }

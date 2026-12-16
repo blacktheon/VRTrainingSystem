@@ -49,7 +49,15 @@ public class DemoSpectatorCamera : MonoBehaviour
     int _presentationFollow = -1;
     public bool InputBlocked { get; set; }
 
+    RectTransform _instructorViewport;
     public void SetInstructorPanel(RectTransform panel) => _instructorPanel = panel;
+    public void SetInstructorViewport(RectTransform viewport) => _instructorViewport = viewport;
+    public void ZoomStep(bool closer) => Zoom(closer ? .82f : 1f/.82f);
+    public void FollowPlayer(string playerId)
+    {
+        ShowOverview();
+        _followGuid = playerId;
+    }
     public void SetPresentationTargets(Transform[] targets)
     {
         _presentationTargets = targets;
@@ -180,7 +188,16 @@ public class DemoSpectatorCamera : MonoBehaviour
     void RefreshViewport()
     {
         var viewport = _originalCameraRect;
-        if (_instructorPanel != null && _instructorPanel.gameObject.activeInHierarchy && Screen.width > 0)
+        if (_instructorViewport != null && _instructorViewport.gameObject.activeInHierarchy && Screen.width > 0 && Screen.height > 0)
+        {
+            // The tablet workspace is a screen-space overlay. Fit the actual camera to the opening.
+            _instructorViewport.GetWorldCorners(_panelCorners);
+            var min = _panelCorners[0];
+            var max = _panelCorners[2];
+            if (max.x > min.x && max.y > min.y)
+                viewport = Rect.MinMaxRect(min.x / Screen.width, min.y / Screen.height, max.x / Screen.width, max.y / Screen.height);
+        }
+        else if (_instructorPanel != null && _instructorPanel.gameObject.activeInHierarchy && Screen.width > 0)
         {
             var canvas = _instructorPanel.GetComponentInParent<Canvas>();
             if (canvas != null && canvas.isActiveAndEnabled)

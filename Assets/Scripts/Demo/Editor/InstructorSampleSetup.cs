@@ -89,7 +89,8 @@ public static class InstructorSampleSetup
         boardObject.localPosition=new Vector3(0,1.15f,1.4f);
         var board=boardObject.GetComponent<DemoControlBoard>()??boardObject.gameObject.AddComponent<DemoControlBoard>();board.Training=training;board.VisualMaterial=VisualMaterial();
         if(instructor)
-        {var dashboard=root.GetComponent<DemoInstructorDashboard>()??root.AddComponent<DemoInstructorDashboard>();dashboard.Training=training;}
+        {var dashboard=root.GetComponent<DemoInstructorDashboard>()??root.AddComponent<DemoInstructorDashboard>();dashboard.Training=training;
+            dashboard.InstructorIcons=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Settings/VRNetInstructorIcons.png");}
         else
         {
             var controls=root.GetComponent<DemoClientControls>()??root.AddComponent<DemoClientControls>();controls.Training=training;
@@ -108,7 +109,12 @@ public static class InstructorSampleSetup
         CreateEventSystem();
         var camera=new GameObject("Main Camera",typeof(Camera),typeof(AudioListener));camera.tag="MainCamera";camera.GetComponent<Camera>().clearFlags=CameraClearFlags.SolidColor;camera.GetComponent<Camera>().backgroundColor=new Color(.06f,.1f,.15f);
         DemoSpectatorCamera spectator=null;
-        if(instructor){camera.transform.SetPositionAndRotation(new Vector3(0,3.4f,-3.6f),Quaternion.Euler(25,0,0));spectator=camera.AddComponent<DemoSpectatorCamera>();}
+        if(instructor)
+        {
+            floor.AddComponent<DemoPracticeFloor>();
+            camera.transform.SetPositionAndRotation(new Vector3(.87f,3.12f,-1.8f),Quaternion.Euler(34,-16,0));
+            spectator=camera.AddComponent<DemoSpectatorCamera>();
+        }
         var training=ConfigureTraining(scene,session,spectator,instructor);
         if(!instructor)
         {

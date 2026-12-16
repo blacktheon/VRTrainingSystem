@@ -19,7 +19,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
-public class DemoNetworkIntegrationTests
+public partial class DemoNetworkIntegrationTests
 {
     const string SnapshotKey = "VRNet.Demo.Loopback.EditorSnapshot";
     const string XrAsset = "Assets/XR/XRGeneralSettingsPerBuildTarget.asset";

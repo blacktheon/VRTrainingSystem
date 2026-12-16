@@ -39,6 +39,12 @@ Scripts/Training/DemoControlPointer.cs
 Scripts/Training/DemoControlPointer.cs.meta
 Scripts/Training/DemoDesktopRig.cs
 Scripts/Training/DemoDesktopRig.cs.meta
+Scripts/Training/DemoInstructorDashboard.Dialogs.cs
+Scripts/Training/DemoInstructorDashboard.Dialogs.cs.meta
+Scripts/Training/DemoInstructorDashboard.Drawer.cs
+Scripts/Training/DemoInstructorDashboard.Drawer.cs.meta
+Scripts/Training/DemoInstructorDashboard.Feedback.cs
+Scripts/Training/DemoInstructorDashboard.Feedback.cs.meta
 Scripts/Training/DemoInstructorDashboard.Review.cs
 Scripts/Training/DemoInstructorDashboard.Review.cs.meta
 Scripts/Training/DemoInstructorDashboard.cs
@@ -47,10 +53,16 @@ Scripts/Training/DemoLobbyPanel.cs
 Scripts/Training/DemoLobbyPanel.cs.meta
 Scripts/Training/DemoPortableConnect.cs
 Scripts/Training/DemoPortableConnect.cs.meta
+Scripts/Training/DemoPracticeFloor.cs
+Scripts/Training/DemoPracticeFloor.cs.meta
 Scripts/Training/DemoReplay.cs
 Scripts/Training/DemoReplay.cs.meta
 Scripts/Training/DemoReplayAvatars.cs
 Scripts/Training/DemoReplayAvatars.cs.meta
+Scripts/Training/DemoTabletSurface.cs
+Scripts/Training/DemoTabletSurface.cs.meta
+Scripts/Training/DemoTabletUI.cs
+Scripts/Training/DemoTabletUI.cs.meta
 Scripts/Training/DemoTrainingSession.cs
 Scripts/Training/DemoTrainingSession.cs.meta
 Scripts/Training/DemoTrainingUI.cs
@@ -62,3 +74,7 @@ Settings/DefaultNetworkPrefabs.asset
 Settings/DefaultNetworkPrefabs.asset.meta
 Settings/VRNetConfig.asset
 Settings/VRNetConfig.asset.meta
+Settings/VRNetInstructorIcons-LICENSE.txt
+Settings/VRNetInstructorIcons-LICENSE.txt.meta
+Settings/VRNetInstructorIcons.png
+Settings/VRNetInstructorIcons.png.meta

@@ -838,6 +838,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DemoInstructorDashboard
   Training: {fileID: 431178122}
+  InstructorIcons: {fileID: 2800000, guid: 9cfbded3c6db4cf09091ca4d019e70bf, type: 3}
 --- !u!114 &431178122
 MonoBehaviour:
   m_ObjectHideFlags: 0

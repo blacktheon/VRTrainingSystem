@@ -28,9 +28,9 @@ local model that supports structured output. The worker calls
 ## Pair an instructor
 
 1. On the PC download [vrnet-tablet.json](http://127.0.0.1:5188/admin/tablet-config). Alternatively use `Config/tablet.json` under the archive root and rename the copy to `vrnet-tablet.json`. It contains the server ID, certificate fingerprint and a shared upload credential. Transfer it only to trusted instructor devices.
-2. In the instructor sample choose **Replay / Recordings → PC archive**. Copy the file to the exact path displayed there, `Application.persistentDataPath/vrnet-tablet.json`. For example, from PowerShell with one authorized tablet and the actual app ID substituted, use `adb push ./vrnet-tablet.json /sdcard/Android/data/<app-id>/files/vrnet-tablet.json`.
+2. In the instructor sample choose **Replay → PC archive**. Copy the file to the exact path displayed there, `Application.persistentDataPath/vrnet-tablet.json`. For example, from PowerShell with one authorized tablet and the actual app ID substituted, use `adb push ./vrnet-tablet.json /sdcard/Android/data/<app-id>/files/vrnet-tablet.json`.
 3. Check the address. On a PC with multiple interfaces, enter the reachable address such as `https://192.168.1.20:5543`. Enable uploads and optionally local review. Select **Import and save**. Settings persist locally. Remove the transfer copy when done. Never include it in a scene, APK, StreamingAssets or source control.
-4. Save a short sample session with two toggle operations within three seconds. Wait for the recording to show **Uploaded** in the library. Reopen the library to refresh status. In replay choose **Review** and tap a flag time to check the event. With Ollama running, look for **AI review complete** and the model name. Disconnect the PC and reopen the replay to check the cached result.
+4. Save a short sample session with two toggle operations within three seconds. Wait for the recording to show **Uploaded** in the library. Reopen the library to refresh status. In replay choose **Flags** and tap a flag time to check the event. With Ollama running, look for **AI review complete** and the model name. Disconnect the PC and reopen the replay to check the cached result.
 
 Uploads cover **all completed, unacknowledged sessions** in the configured store,
 including earlier ones. These files include participant names, poses and recorded

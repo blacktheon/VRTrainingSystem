@@ -2,255 +2,169 @@
 namespace DSTA.VRNet.Samples
 {
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using DSTA.VRNet.Archive;
-using DSTA.VRNet.Recording;
 using UnityEngine;
 using UnityEngine.UI;
+using DSTA.VRNet.Archive;
+using DSTA.VRNet.Recording;
+using static DemoTabletUI;
 
 public sealed partial class DemoInstructorDashboard
 {
-    RectTransform _room;
-    Button _scenario, _start;
-    Text _members, _waitStatus, _reviewStatus;
-    string _cachedLabel;
-    string _person = "";
-    string _opened;
-    int _lastReview;
-    bool _showingReview;
-    static readonly Color Mint = new(.46f, .93f, .78f);
-    static readonly Color Green = new(.06f, .41f, .31f);
+    int _part;
+    RectTransform _parts, _marks;
+    Text _clock, _range;
+    Button _play, _speed;
+    Slider _timeline;
+    string _marksKey;
+    double Total => Replay.Clock.Duration;
+    int SectionCount => Math.Clamp((int)Math.Ceiling(Math.Min(Total,240)/60),1,4);
+    double From => _part==0?0:Total*(_part-1)/SectionCount;
+    double Until => _part==0?Total:Total*_part/SectionCount;
+    bool Includes(double time) => !PlayingBack || _part==0 || time>=From && (time<Until || _part==SectionCount);
+    bool Matches(string actor) => !PlayingBack || string.IsNullOrEmpty(Replay.FilterActor) || actor==Replay.FilterActor;
+    string PersonName(string actor) => Replay.Participants.FirstOrDefault(p=>p.Id==actor)?.Name??"Participant";
+    string ReviewLabel() => _report!=null ? _report.ResultLabel()+(string.IsNullOrEmpty(_report.Model)?"":" · "+_report.Model):
+        Training.Archive.ReviewStatus(_recordId);
+    IEnumerable<ReviewBookmark> VisibleBookmarks() => (_notes?.Bookmarks??Array.Empty<ReviewBookmark>())
+        .Where(b=>Includes(b.Time) && Matches(b.ActorId));
+    IEnumerable<DebriefFlag> VisibleFlags() => (_report?.Flags??Array.Empty<DebriefFlag>())
+        .Where(f=>Includes(f.Time) && Matches(f.ActorId) && _notes?.Dismissed(f.Id)!=true);
 
-    void BuildLobby()
+    bool Change(Action<RecordingReview> change)
     {
-        _room = DemoTrainingUI.Rect(_canvas.transform, "Lobby", 0, 0, 576, 588);
-        _room.anchorMin = _room.anchorMax = _room.pivot = new Vector2(.5f,.5f);
-        _room.anchoredPosition = new Vector2(160,0);
-        DemoTrainingUI.Image(_room,DemoTrainingUI.Background);
-        DemoTrainingUI.Text(_room,"TRAINING LOBBY",26,24,524,38,25).color = Mint;
-        DemoTrainingUI.Text(_room,"Exercise   /   Tap to change",26,78,524,32,18);
-        _scenario = DemoTrainingUI.Button(_room,"Exercise",26,114,524,52,() =>
+        if(_notes==null) { Notify("Notes unavailable."); return false; }
+        try
         {
-            var lobby = Training.Lobby;
-            if (lobby && lobby.ScenarioCount > 0) lobby.SelectScenario((lobby.SelectedIndex+1)%lobby.ScenarioCount);
-        });
-        _waitStatus = DemoTrainingUI.Text(_room,"",26,190,524,40,20);
-        var list = DemoTrainingUI.Scroll(_room,26,236,524,216,out _);
-        _members = DemoTrainingUI.Text(list,"",12,12,496,200,19);
-        _start = DemoTrainingUI.Button(_room,"Start training",26,478,524,58,() =>
-        {
-            if (Training.Waiting && Training.Lobby.StartTraining()) _room.gameObject.SetActive(false);
-        });
-        _start.image.color = Green;
-        DemoTrainingUI.Text(_room,"Recording starts when training begins.",28,548,518,30,16);
-        _room.gameObject.SetActive(false);
-    }
-
-    void UpdateLobby()
-    {
-        var room = Training.Lobby;
-        _room.gameObject.SetActive(Training.Waiting);
-        if (!Training.Waiting) return;
-        _scenario.GetComponentInChildren<Text>().text = room.Scenario + "   ›";
-        var rows = new StringBuilder();
-        int ready = 0;
-        for (int i = 0; i < room.MemberCount; i++)
-        {
-            var person = room.MemberAt(i);
-            if (person.Ready) ready++;
-            string label = string.IsNullOrEmpty(person.Name) ? "Joining…" : person.Name;
-            rows.AppendLine($"{label}    ·    {room.RoleAt(person.Role)}    ·    {(person.Ready ? "Ready" : "Choosing")}");
+            change(_notes);
+            _sideKey=null; _marksKey=null; _next=0;
+            return true;
         }
-        _members.text = rows.Length == 0 ? "Waiting for trainees to join" : rows.ToString();
-        float height = Mathf.Max(216,_members.preferredHeight+24);
-        _members.rectTransform.sizeDelta = new Vector2(496,height-12);
-        ((RectTransform)_members.transform.parent).sizeDelta = new Vector2(524,height);
-        _waitStatus.text = $"{ready} of {room.MemberCount} ready    ·    Minimum {Training.MinimumReady}";
-        _start.interactable = room.CanStart && !Training.Recorder.Store.IsSaving;
-    }
-
-    void ArchiveSettings()
-    {
-        var panel = Window("PC archive");
-        var archive = Training.Archive;
-        bool enabled = archive.UploadEnabled, review = archive.LocalReviewEnabled;
-        string file = Path.Combine(Application.persistentDataPath,"vrnet-tablet.json");
-        DemoTrainingUI.Text(panel,"For first pairing, copy the PC setup file here. Keep the file private.\n"+file,26,78,765,98,17);
-        DemoTrainingUI.Text(panel,"HTTPS address   /   Leave blank to use the setup file",26,188,765,30,18);
-        var address = DemoTrainingUI.Input(panel,archive.Address,26,223,765,46);
-        address.characterLimit = 256;
-        var upload = DemoTrainingUI.Button(panel,"",26,289,375,52,null);
-        var ai = DemoTrainingUI.Button(panel,"",415,289,376,52,null);
-        void Refresh()
+        catch(Exception e)
         {
-            upload.GetComponentInChildren<Text>().text = "Upload recordings   ·   " + (enabled?"On":"Off");
-            ai.GetComponentInChildren<Text>().text = "Local AI review   ·   " + (review?"On":"Off");
-            ai.interactable = enabled;
+            Notify("Could not save. "+e.Message);
+            try { _notes=Training.Recorder.Store.Review(_recordId); } catch { _notes=null; }
+            return false;
         }
-        upload.onClick.AddListener(()=>{ enabled = !enabled; Refresh(); });
-        ai.onClick.AddListener(()=>{ review = !review; Refresh(); });
-        Refresh();
-        DemoTrainingUI.Text(panel,"Uploads include all completed, unarchived sessions and participant poses. Instructor notes stay on this device. AI review is optional.",26,366,760,71,18);
-        var message = DemoTrainingUI.Text(panel,archive.Status,26,448,765,80,17);
-        message.color = Mint;
-        DemoTrainingUI.Button(panel,"Retry",26,553,174,54,()=>{archive.Retry();message.text="Retry requested.";});
-        void Save(bool import)
-        {
-            try
-            {
-                if (import && !File.Exists(file)) { message.text = "Copy the setup file to the location above first."; return; }
-                string setup = import ? File.ReadAllText(file) : null;
-                string target = import && address.text == archive.Address ? "" : address.text;
-                if (archive.Configure(setup,target,enabled,review,out var error)) ShowRecords();
-                else message.text = error;
-            }
-            catch (Exception) { message.text = "Could not read the private setup file."; }
-        }
-        DemoTrainingUI.Button(panel,"Import and save",212,553,282,54,()=>Save(true));
-        DemoTrainingUI.Button(panel,"Save",506,553,285,54,()=>Save(false)).interactable=archive.Configured;
     }
 
     void AddBookmark()
     {
-        bool playback = Training.Replay.Active;
-        string id = playback ? Training.Replay.OpenedId : Training.RecordingId;
-        if (string.IsNullOrEmpty(id)) return;
-        double time = playback ? Training.Replay.Clock.Time : Training.Recorder.Elapsed;
-        string person = playback ? _person : "";
-        try
-        {
-            Training.Recorder.Store.Review(id).Bookmark(time,"",person);
-            _recent.text = "Saved at " + DemoReplay.FormatTime(time);
-            if (playback) ShowReview();
-            else { _savedAt = time; _confirmUntil = Time.unscaledTimeAsDouble + 2; }
-        }
-        catch (Exception e) { _status = "Could not save bookmark. " + e.Message; }
+        if(!Recording && !Ready) return;
+        double time=PlayingBack?Replay.Clock.Time:Training.Recorder.Elapsed;
+        string actor=PlayingBack?Replay.FilterActor:"";
+        if(!Change(n=>n.Bookmark(time,"",actor))) return;
+        Notify("Bookmark saved   ·   "+Stamp(time));
+        SelectTab(PlayingBack?2:1);
     }
-
-    double _savedAt, _confirmUntil;
-    void UpdateReview()
-    {
-        if (_confirmUntil > Time.unscaledTimeAsDouble) _recent.text = "Bookmark saved   ·   " + DemoReplay.FormatTime(_savedAt);
-        if (_opened != Training.Replay.OpenedId)
-        {
-            _opened = Training.Replay.OpenedId;
-            _person = "";
-            if (_showingReview) CloseModal();
-        }
-        if (!_showingReview || _modal == null) return;
-        if (_lastReview != Training.Archive.ReviewRevision) { ShowReview(); return; }
-        if (_reviewStatus) _reviewStatus.text = _cachedLabel ?? Training.Archive.ReviewStatus(_opened);
-    }
-
     void Jump(double time)
     {
-        if (time > Training.Replay.Clock.Available)
-        { if (_reviewStatus) _reviewStatus.text = "Still indexing this part of the session."; return; }
-        Training.Replay.Seek(time); CloseModal();
+        if(!Ready || time>Replay.Clock.Available) { Notify("Still loading this part of the replay."); return; }
+        Replay.Seek(time);
+    }
+    void BuildParts()
+    {
+        _parts=Box("Time sections",_root,14,105,Width-28,53);
+    }
+    void SelectPart(int index)
+    {
+        if(!Ready) return;
+        double start=index==0?0:Total*(index-1)/SectionCount;
+        if(start>Replay.Clock.Available) { Notify("Still loading this section."); return; }
+        _part=index;
+        Replay.FilterRange(From,index==0||index==SectionCount?double.PositiveInfinity:Until);
+        Jump(From);
+        _marksKey=null; _sideKey=null; _next=0;
     }
 
-    void ShowReview()
+    void RefreshMarks()
     {
-        if (!Training.Replay.Active || Training.Replay.Closing || Training.Replay.Loading) return;
-        Training.Replay.Clock.SetPlaying(false);
-        var panel = Window("Session review");
-        _opened = Training.Replay.OpenedId;
-        _showingReview = true;
-        _lastReview = Training.Archive.ReviewRevision;
-        var people = Training.Replay.Participants;
-        var person = people.FirstOrDefault(p => p.Id == _person);
-        string Label(string id) => string.IsNullOrEmpty(id) ? "Session" : people.FirstOrDefault(x=>x.Id==id)?.Name ?? "Participant";
-        DemoTrainingUI.Button(panel,person == null ? "All participants   ›" : person.Name + "   ›",24,75,278,48,()=>
+        string key=Total+"|"+_part+"|"+Replay.FilterActor+"|"+Ready;
+        if(key==_marksKey) return;
+        _marksKey=key;
+        Clear(_parts); Clear(_marks);
+        int n=SectionCount;
+        float step=(_parts.rect.width+9)/(n==1?5:n+1);
+        for(int i=0;i<=(n==1?0:n);i++)
         {
-            int index = Array.FindIndex(people, p=>p.Id == _person);
-            _person = index+1 < people.Length ? people[index+1].Id : "";
-            ShowReview();
-        });
-        DemoTrainingUI.Button(panel,"Feedback",315,75,213,48,()=>Feedback(person)).interactable = person != null;
-        DemoTrainingUI.Button(panel,"Bookmark now",541,75,255,48,AddBookmark);
-        _reviewStatus = DemoTrainingUI.Text(panel,"",26,140,735,35,17);
-        _reviewStatus.color = Mint;
-        _cachedLabel = null;
-        var list = DemoTrainingUI.Scroll(panel,24,180,772,438,out _);
-        float y = 12;
-        try
-        {
-            var notes = Training.Recorder.Store.Review(_opened);
-            var report = Training.Archive.Report(_opened);
-            if (report != null)
-                _cachedLabel = report.ResultLabel() + (string.IsNullOrEmpty(report.Model) ? "" : " · " + report.Model);
-            bool Show(string id) => string.IsNullOrEmpty(_person) || _person == id;
-            void Heading(string title)
-            {
-                DemoTrainingUI.Text(list,title,14,y,736,30,18).color = Mint;
-                y += 36;
-            }
-            Heading("BOOKMARKS");
-            var bookmarks = notes.Bookmarks.Where(b=>Show(b.ActorId)).ToArray();
-            if (bookmarks.Length == 0) { DemoTrainingUI.Text(list,"No bookmarks yet.",14,y,736,32,17); y += 42; }
-            foreach (var mark in bookmarks)
-            {
-                string label = string.IsNullOrWhiteSpace(mark.Note) ? Label(mark.ActorId) : mark.Note;
-                DemoTrainingUI.Button(list,DemoReplay.FormatTime(mark.Time)+"    "+label,14,y,590,52,()=>Jump(mark.Time));
-                DemoTrainingUI.Button(list,"Edit",618,y,132,52,()=>EditBookmark(mark));
-                y += 64;
-            }
-            Heading("REVIEW FLAGS");
-            var flags = (report?.Flags ?? Array.Empty<DebriefFlag>()).Where(f=>Show(f.ActorId)&&!notes.Dismissed(f.Id)).ToArray();
-            if (flags.Length == 0) { DemoTrainingUI.Text(list,"No flags to show.",14,y,732,35,17); y += 42; }
-            foreach (var flag in flags)
-            {
-                DemoTrainingUI.Button(list,DemoReplay.FormatTime(flag.Time),14,y,131,48,()=>Jump(flag.Time));
-                DemoTrainingUI.Button(list,"Dismiss",618,y,132,48,()=>SaveNotes(n=>n.Dismiss(flag.Id)));
-                var item = DemoTrainingUI.Text(list,Label(flag.ActorId)+"   ·   "+flag.Fact+"\n"+flag.Question,161,y,444,120,17);
-                float height = Mathf.Max(68,item.preferredHeight+8);
-                item.rectTransform.sizeDelta = new Vector2(444,height);
-                y += height + 16;
-            }
+            int index=i;
+            bool selected=_part==i;
+            var tile=Box("Section "+i,_parts,i*step,0,step-9,53);
+            Paint(tile,selected?Hex(0x21734c):Card,12,true,selected?Hex(0x10452e):Card,true,selected?Accent:Border);
+            tile.gameObject.AddComponent<Button>().onClick.AddListener(()=>SelectPart(index));
+            double start=i==0?0:Total*(i-1)/n, end=i==0?Total:Total*i/n;
+            Line(tile,i==0?"Full session":$"Part {i:00}",12,6,step-54,23,13,selected?White:Dark,true);
+            Line(tile,Duration(end-start),12,28,step-41,19,12,selected?White:Secondary);
+            if(i!=0) Line(tile,Stamp(start),step-97,28,75,19,11,selected?White:Secondary,false,TextAnchor.MiddleRight);
+            if(selected) Place(IconAt(tile,Glyph.CircleCheck,White,16).rectTransform,step-38,10,16,16);
+            else if((_report?.Flags??Array.Empty<DebriefFlag>()).Any(f=>Matches(f.ActorId)&&f.Time>=start &&
+                (f.Time<end||end==Total) && _notes?.Dismissed(f.Id)!=true))
+                Place(IconAt(tile,Glyph.Flag,Hex(0xb36a10),16).rectTransform,step-38,10,16,16);
         }
-        catch (Exception) { DemoTrainingUI.Text(list,"Notes unavailable. The original replay is unchanged.",14,y,720,48,17); }
-        list.sizeDelta = new Vector2(772, Mathf.Max(y+32,438));
-    }
-
-    void SaveNotes(Action<RecordingReview> change)
-    {
-        try { change(Training.Recorder.Store.Review(_opened)); ShowReview(); }
-        catch (Exception e) { var panel = Window("Could not save notes"); DemoTrainingUI.Text(panel,e.Message,24,90,758,220,19); }
-    }
-
-    void EditBookmark(ReviewBookmark mark)
-    {
-        var panel = Window("Bookmark   /   "+DemoReplay.FormatTime(mark.Time));
-        DemoTrainingUI.Text(panel,"Private note on this device",24,126,740,34,21);
-        var note = DemoTrainingUI.Input(panel,mark.Note,24,178,762,62);
-        DemoTrainingUI.Button(panel,"Delete",24,525,214,52,()=>SaveNotes(n=>n.RemoveBookmark(mark.Id)));
-        DemoTrainingUI.Button(panel,"Save note",500,525,286,52,()=>SaveNotes(n=>n.EditBookmark(mark.Id,note.text)));
-    }
-
-    void Feedback(RecordedActor person)
-    {
-        if (person == null) return;
-        var panel = Window("Instructor feedback");
-        var note = Training.Recorder.Store.Review(_opened).Assessments.FirstOrDefault(a=>a.ActorId==person.Id);
-        var suggestion = Training.Archive.Report(_opened)?.Flags.FirstOrDefault(f=>f.ActorId==person.Id && f.SuggestedScore>=0);
-        int rating = note?.Rating ?? -1;
-        DemoTrainingUI.Text(panel,person.Name+"   ·   "+person.Role,26,84,755,44,24).color = Mint;
-        DemoTrainingUI.Text(panel,suggestion == null ? "No automatic rating. Enter your own assessment." :
-            "AI suggestion   ·   Review together (1)\n"+suggestion.Fact,26,148,744,82,19);
-        var options = new[] { "Unrated", "Try again", "Review together", "Achieved" };
-        var buttons = new Button[options.Length];
-        void Refresh() { for (int i=0; i<buttons.Length; i++) buttons[i].image.color = rating==i-1 ? Green : DemoTrainingUI.ButtonColor; }
-        for (int i=0;i<options.Length;i++)
+        if(Until<=From) return;
+        // Bucket nearby markers to keep the slider responsive in a long, heavily annotated replay.
+        var cells=new HashSet<int>();
+        void Mark(double time,Glyph shape,Color color)
         {
-            int score = i-1;
-            buttons[i]=DemoTrainingUI.Button(panel,options[i],26+i*192,245,182,56,()=>{rating=score;Refresh();});
+            float x=(float)((time-From)/(Until-From))*_marks.rect.width;
+            if(!cells.Add(Mathf.RoundToInt(x/12))) return;
+            Place(IconAt(_marks,shape,color,14).rectTransform,x-7,0,14,14);
         }
-        Refresh();
-        DemoTrainingUI.Text(panel,"Private instructor note",26,343,735,38,18);
-        var input=DemoTrainingUI.Input(panel,note?.Note??"",26,390,758,64);
-        DemoTrainingUI.Button(panel,"Save feedback",26,528,758,56,()=>SaveNotes(n=>n.Assess(person.Id,rating,input.text)));
+        foreach(var item in VisibleBookmarks()) Mark(item.Time,Glyph.Bookmark,Blue);
+        foreach(var item in VisibleFlags()) Mark(item.Time,Glyph.Flag,Gold);
+    }
+
+    void BuildTransport()
+    {
+        float w=_rail.rect.width;
+        _clock=Line(_rail,"",18,3,307,23,14,White,true);
+        _range=Line(_rail,"",w-322,3,303,23,12,Pale,false,TextAnchor.MiddleRight);
+        var track=Box("Timeline",_rail,16,19,w-32,33);
+        Paint(track,Color.clear,0,true);
+        var bar=Box("Bar",track,9,14,w-50,5); Paint(bar,Hex(0x4b6173),3);
+        var fill=CardRect("Progress",bar,Mint,3); Fill(fill);
+        var thumb=Box("Scrubber",bar,0,0,19,19);
+        thumb.anchorMin=thumb.anchorMax=thumb.pivot=Vector2.one*.5f;
+        thumb.sizeDelta=new Vector2(19,14); thumb.anchoredPosition=Vector2.zero; Paint(thumb,White,10,true,null,false,Accent);
+        _timeline=track.gameObject.AddComponent<Slider>();
+        _timeline.fillRect=fill; _timeline.handleRect=thumb; _timeline.targetGraphic=thumb.GetComponent<Image>();
+        _timeline.onValueChanged.AddListener(v=>Replay.Seek(From+v*(Until-From)));
+        _marks=Box("Markers",_rail,25,21,w-50,14);
+        ActionAt(_rail,"Back ten seconds","10",()=>Replay.Seek(Math.Max(From,Replay.Clock.Time-10)),17,52,61,40,Tone.Glass,Glyph.RotateCcw);
+        _play=ActionAt(_rail,"Play pause","",()=>
+        {
+            if(Replay.Clock.Time>=Until && Ready) Replay.Seek(From);
+            Replay.TogglePlaying();
+        },88,49,46,46,Tone.MintPlay,Glyph.Play);
+        ActionAt(_rail,"Forward ten seconds","10",()=>Replay.Seek(Math.Min(Until,Replay.Clock.Time+10)),144,52,61,40,Tone.Glass,Glyph.RotateCw);
+        _speed=ActionAt(_rail,"Speed","1×",ShowSpeed,219,52,86,40,Tone.Glass,Glyph.ChevronDown);
+        Line(_rail,"Review flag",350,53,92,38,12,Pale);
+        Place(IconAt(_rail,Glyph.Flag,Gold,16).rectTransform,328,64,16,16);
+        Line(_rail,"Bookmark",464,53,90,38,12,Pale);
+        Place(IconAt(_rail,Glyph.Bookmark,Blue,16).rectTransform,443,64,16,16);
+    }
+    void UpdateTransport()
+    {
+        var clock=Replay.Clock;
+        if(_part>0 && clock.Playing && clock.Time>=Until) Replay.Seek(Until);
+        _timeline.interactable=_play.interactable=_speed.interactable=Ready;
+        _timeline.SetValueWithoutNotify(Until>From?(float)((clock.Time-From)/(Until-From)):0);
+        _clock.text=Stamp(clock.Time)+"   /   "+Stamp(Total);
+        _range.text=_part==0?"Full session":$"Part {_part:00}    {Stamp(From)} – {Stamp(Until)}";
+        SetGlyph(_play.GetComponentInChildren<RawImage>(),clock.Playing?Glyph.Pause:Glyph.Play);
+        SetCaption(_speed,clock.Speed+"×");
+    }
+    void ShowSpeed()
+    {
+        var panel=Window("Playback speed",532,162);
+        int index=0;
+        foreach(double value in new[]{.25,.5,1,2,4})
+        {
+            string title=value+"×";
+            ActionAt(panel,title,title,()=>{Replay.Clock.SetSpeed(value);CloseModal();},22+index++*99,84,92,47,
+                value==Replay.Clock.Speed?Tone.Primary:Tone.Light);
+        }
     }
 }
 }

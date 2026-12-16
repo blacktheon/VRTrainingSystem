@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 - 2026-12-16
+
+- Added the instructor tablet workspace to the playground and the optional sample, including Live, Replay and private Feedback tabs, participant focus, a collapsible drawer and the complete room camera viewport.
+- Added time sections, transport controls, bookmark and review markers, a practice control display, a recording library and local archive settings in the same style.
+- Included the icon atlas with its license, example screenshots and a lobby-to-feedback integration test. This update changes the sample only. The VRNet runtime API and wire format are unchanged.
+
 ## 0.3.0 - 2026-12-16
 
 - Added an optional server-owned lobby with name and role validation, readiness, exercise selection, disconnect cleanup and late joining.

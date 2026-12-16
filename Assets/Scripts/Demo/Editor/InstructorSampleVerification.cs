@@ -39,6 +39,14 @@ public static class InstructorSampleVerification
                 if(objects.Any(x=>GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(x)>0))throw new InvalidOperationException("Missing script in "+name);
                 if(!objects.SelectMany(x=>x.GetComponents<MonoBehaviour>()).Any(x=>x!=null&&x.GetType().FullName=="DSTA.VRNet.Samples.DemoTrainingSession"))
                     throw new InvalidOperationException("Imported sample assembly is not bound in "+name);
+                var panel=objects.SelectMany(x=>x.GetComponents<MonoBehaviour>()).FirstOrDefault(
+                    x=>x!=null && x.GetType().FullName=="DSTA.VRNet.Samples.DemoInstructorDashboard");
+                if(name=="ServerDemoScene")
+                {
+                    if(panel==null || new SerializedObject(panel).FindProperty("InstructorIcons")?.objectReferenceValue==null)
+                        throw new InvalidOperationException("Imported instructor icons are missing.");
+                }
+                else if(panel!=null) throw new InvalidOperationException("Instructor UI imported into client scene.");
                 var core=objects.Select(x=>x.GetComponent<VRNetSession>()).FirstOrDefault(x=>x!=null);
                 if(core==null||core.GetComponent<NetworkManager>().NetworkConfig.PlayerPrefab==null)throw new InvalidOperationException("Missing imported network prefab in "+name);
             }
@@ -122,7 +130,7 @@ public static class InstructorSampleVerification
         var camera=Camera.main;var target=new RenderTexture(width,height,24);target.Create();
         var oldMode=canvas.renderMode;var oldCamera=canvas.worldCamera;var oldTarget=camera.targetTexture;var oldRect=camera.rect;float oldPlane=canvas.planeDistance;
         // A single render request preserves the 3D scene under screen-space UI in URP.
-        // The probe uses a full viewport; the real spectator reserves the sidebar area.
+        // The probe uses a full viewport; the spectator camera fits the tablet workspace in Play mode.
         camera.targetTexture=target;camera.rect=new Rect(0,0,1,1);
         canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=camera;canvas.planeDistance=1;
         Canvas.ForceUpdateCanvases();
